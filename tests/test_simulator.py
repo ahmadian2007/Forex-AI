@@ -119,3 +119,11 @@ def test_random_training_episode_stops_at_its_window_boundary():
 def test_random_start_requires_finite_episode_length():
     with pytest.raises(ValueError, match="episode_length"):
         QuoteTradingSimulator(tape(100), lookback=10, random_start=True)
+
+
+def test_simulator_rejects_duplicate_availability_timestamps():
+    quotes = tape()
+    quotes["available_at"] = quotes["timestamp"]
+    quotes.loc[10, "available_at"] = quotes.loc[9, "available_at"]
+    with pytest.raises(ValueError, match="must be unique"):
+        QuoteTradingSimulator(quotes, lookback=5)
