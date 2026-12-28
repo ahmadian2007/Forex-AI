@@ -37,6 +37,9 @@ class FakeMT5:
     def symbol_info(self, symbol):
         return SimpleNamespace(_asdict=lambda: {"name": symbol, "digits": 5})
 
+    def symbol_info_tick(self, symbol):
+        return {"time_msc": 1704067200000, "bid": 1.1, "ask": 1.1002}
+
     def copy_ticks_range(self, symbol, start, end, flags):
         return self.ticks
 
