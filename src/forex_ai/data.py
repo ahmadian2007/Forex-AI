@@ -74,6 +74,11 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_file(path: str | Path) -> str:
+    """Return a streaming SHA-256 digest for a source or dataset file."""
+    return _sha256(Path(path))
+
+
 def write_parquet_dataset(
     frame: pd.DataFrame,
     output_path: str | Path,
