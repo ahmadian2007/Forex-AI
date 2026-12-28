@@ -119,7 +119,7 @@ def train_qrdqn(
         exploration_fraction=config.exploration_fraction,
         exploration_initial_eps=config.exploration_initial_eps,
         exploration_final_eps=config.exploration_final_eps,
-        n_quantiles=config.n_quantiles,
+        policy_kwargs={"n_quantiles": config.n_quantiles},
         max_grad_norm=config.max_grad_norm,
         seed=config.seed,
         device=config.device,
