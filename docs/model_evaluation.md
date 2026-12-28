@@ -29,3 +29,27 @@ after model selection is frozen. Do not select or tune using locked-test
 results. Annualization is omitted unless a sampling frequency is explicitly
 provided. The current Python simulator is a research baseline, not a broker
 execution emulator.
+
+
+## Automated walk-forward training
+
+The `scripts/run_walk_forward.py` workflow accepts only the verified train
+and validation partition files from the same parent dataset. It creates
+timestamp-grouped purged expanding or rolling folds, then trains each selected
+algorithm from a fresh run for every fold/seed. All algorithms use the same
+fold definitions, training data, seeds and environment cost assumptions.
+Each run stores its model, training metadata, deterministic validation report,
+and a hash-linked artifact manifest. The top-level report aggregates each
+algorithm's fold/seed metrics; it explicitly records that the locked test was
+not used. The CLI has no test-data input.
+
+Example (sizes count unique availability-time groups, not quote rows):
+
+```bash
+python scripts/run_walk_forward.py --train-data data/datasets/EURUSD/train.parquet --train-manifest data/datasets/EURUSD/train.parquet.manifest.json --validation-data data/datasets/EURUSD/validation.parquet --validation-manifest data/datasets/EURUSD/validation.parquet.manifest.json --experiment-id eurusd-wf-001 --output-dir experiments/eurusd-wf-001 --algorithms DQN QRDQN PPO --seeds 42 43 44 --initial-train-size 100000 --validation-size 20000 --purge-bars 100
+```
+
+Choose fold sizes and purge gaps from the actual sampling cadence and maximum
+feature/holding overlap. For irregular quote-event data, do not interpret a
+timestamp group as a minute or bar. Annualization remains disabled unless an
+explicit `--periods-per-year` assumption is supplied.
