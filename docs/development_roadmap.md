@@ -47,9 +47,11 @@
 - [ ] Chronological train/validation/locked-test protocol.
 - [ ] Walk-forward folds, purge/embargo, and cross-pair tests.
 - [ ] Cost and slippage stress tests.
-- [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.\n- [ ] Calibration checks and ablations.
+- [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.
+- [ ] Calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
-- [x] Add a shared deterministic single-partition SB3 evaluator for DQN/QR-DQN with model hashing, full equity curve, action counts, environment provenance, and locked-test authorization.\n- [ ] Extend to walk-forward folds, multiple seeds, cross-model comparison tables, and immutable model-artifact manifests.
+- [x] Add a shared deterministic single-partition SB3 evaluator for DQN/QR-DQN with model hashing, full equity curve, action counts, environment provenance, and locked-test authorization.
+- [ ] Extend to walk-forward folds, multiple seeds, cross-model comparison tables, and immutable model-artifact manifests.
 - [ ] Frozen model export plus Python/MQL5 feature/action parity tests before any MT5 inference use.
 
 ## Phase 5 — MT5 demo / paper trading

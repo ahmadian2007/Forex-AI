@@ -6,6 +6,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+
+import numpy as np
 from typing import Any
 
 from .performance import calculate_performance_metrics
@@ -58,7 +60,7 @@ def evaluate_sb3_model(
     terminated = truncated = False
     while not (terminated or truncated):
         action, _ = model.predict(observation, deterministic=True)
-        action_array = __import__("numpy").asarray(action)
+        action_array = np.asarray(action)
         if action_array.size != 1:
             raise ValueError("single-environment policy must return exactly one action")
         action_value = int(action_array.item())
