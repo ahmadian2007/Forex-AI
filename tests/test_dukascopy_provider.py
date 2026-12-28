@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 
+from forex_ai.data import verify_dataset_manifest
 from forex_ai.providers.dukascopy_node import (
     convert_dukascopy_node_csv,
     load_dukascopy_node_csv,
@@ -47,3 +48,8 @@ def test_dukascopy_node_conversion_writes_provenance_manifest(tmp_path):
         license_notes="Local research only; review underlying source data terms.",
     )
     assert manifest.exists()
+    parsed = verify_dataset_manifest(tmp_path / "EURUSD.parquet", manifest)
+    assert parsed["source_reference"] == "ticks.csv"
+    assert parsed["extra_metadata"]["source_file_name"] == "ticks.csv"
+    assert len(parsed["extra_metadata"]["source_file_sha256"]) == 64
+    assert parsed["extra_metadata"]["source_file_size_bytes"] == source.stat().st_size
