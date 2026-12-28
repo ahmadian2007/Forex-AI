@@ -1,5 +1,6 @@
 import csv
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -124,10 +125,22 @@ def test_ingestion_rejects_empty_file(tmp_path):
 def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatch):
     import forex_ai.mt5_tester as tester
 
-    folder = prepare_tester_run(config(), tmp_path / "runs")
+    cfg = config()
+    broker = tmp_path / "broker_profile.json"
+    broker.write_text(json.dumps({
+        "schema_version": 1, "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "symbol": cfg.symbol,
+        "account": {"server": cfg.expected_server, "currency": cfg.currency,
+                    "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
+        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+    }))
+    folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     terminal = tmp_path / "terminal64.exe"
     terminal.write_bytes(b"fake terminal")
     profile = tmp_path / "MQL5" / "Profiles" / "Tester"
+    ea = tmp_path / "MQL5" / "Experts" / "ForexAI" / "ForexAI_TesterBridge.ex5"
+    ea.parent.mkdir(parents=True)
+    ea.write_bytes(b"compiled-test-fixture")
 
     class FakeProcess:
         pid = 12345
@@ -147,11 +160,23 @@ def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatc
 def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
     import forex_ai.mt5_tester as tester
 
-    folder = prepare_tester_run(config(), tmp_path / "runs")
+    cfg = config()
+    broker = tmp_path / "broker_profile.json"
+    broker.write_text(json.dumps({
+        "schema_version": 1, "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "symbol": cfg.symbol,
+        "account": {"server": cfg.expected_server, "currency": cfg.currency,
+                    "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
+        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+    }))
+    folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     terminal = tmp_path / "terminal64.exe"
     terminal.write_bytes(b"fake terminal")
     profile = tmp_path / "MQL5" / "Profiles" / "Tester"
     profile.mkdir(parents=True)
+    ea = tmp_path / "MQL5" / "Experts" / "ForexAI" / "ForexAI_TesterBridge.ex5"
+    ea.parent.mkdir(parents=True)
+    ea.write_bytes(b"compiled-test-fixture")
     (profile / "poc-001.set").write_text("existing")
     monkeypatch.setattr(tester.sys, "platform", "win32")
     with pytest.raises(MT5TesterError, match="refusing to overwrite"):
@@ -389,3 +414,28 @@ def test_prepare_rejects_broker_profile_mismatch(tmp_path, changes, message):
     )
     with pytest.raises(MT5TesterError, match=message):
         prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=profile)
+
+
+def test_run_terminal_refuses_launch_without_broker_profile_or_compiled_ea(tmp_path, monkeypatch):
+    import forex_ai.mt5_tester as tester
+
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    terminal = tmp_path / "terminal64.exe"
+    terminal.write_bytes(b"fake terminal")
+    profile = tmp_path / "MQL5" / "Profiles" / "Tester"
+    monkeypatch.setattr(tester.sys, "platform", "win32")
+    with pytest.raises(MT5TesterError, match="broker profile is required"):
+        run_terminal(terminal, folder, profile)
+
+    cfg = config("profiled")
+    broker = tmp_path / "broker_profile.json"
+    broker.write_text(json.dumps({
+        "schema_version": 1, "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "symbol": cfg.symbol,
+        "account": {"server": cfg.expected_server, "currency": cfg.currency,
+                    "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
+        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+    }))
+    profiled = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
+    with pytest.raises(MT5TesterError, match="compiled EA not found"):
+        run_terminal(terminal, profiled, profile)

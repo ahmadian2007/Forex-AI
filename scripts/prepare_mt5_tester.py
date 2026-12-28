@@ -13,9 +13,9 @@ def main() -> None:
     parser.add_argument("--timeframe", default="M1")
     parser.add_argument("--start", required=True, help="YYYY-MM-DD")
     parser.add_argument("--end", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--deposit", type=float, default=10_000.0)
-    parser.add_argument("--currency", default="USD")
-    parser.add_argument("--leverage", default="1:100")
+    parser.add_argument("--deposit", type=float, required=True)
+    parser.add_argument("--currency", required=True)
+    parser.add_argument("--leverage", required=True)
     parser.add_argument("--lots", type=float, default=0.01)
     parser.add_argument("--magic", type=int, default=62026001)
     parser.add_argument("--expected-server", default="WMMarkets-Demo")
@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("--tester-profile-dir", help="terminal MQL5/Profiles/Tester folder; required with --launch")
     parser.add_argument("--timeout-seconds", type=float, default=3600)
     args = parser.parse_args()
-    if args.launch and (not args.terminal or not args.tester_profile_dir):
+    if args.launch and not args.broker_profile:\n        parser.error("--launch requires a fresh --broker-profile captured from the connected demo terminal")\n    if args.launch and (not args.terminal or not args.tester_profile_dir):
         parser.error("--launch requires --terminal and --tester-profile-dir")
     if not args.launch and (args.terminal or args.tester_profile_dir):
         parser.error("--terminal and --tester-profile-dir require --launch")

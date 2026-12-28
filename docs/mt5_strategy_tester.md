@@ -202,3 +202,35 @@ than assumptions.
 The run manifest stores the broker-profile SHA-256 and a copy of the sanitized
 profile. Finalization rechecks this checksum so a run cannot be detached from
 the broker conditions used to prepare it.
+
+
+## Broker and terminal launch gate
+
+The MT5 launch helper now fails closed unless the run contains a sanitized
+broker profile captured within the previous 24 hours from the connected
+terminal, the exact configured symbol/server/currency/leverage match, the
+account is identified as demo, and the compiled EA exists in the same terminal
+data folder as the supplied Tester profile directory. The compiled `.ex5`
+hash and terminal build are recorded in the run manifest. CLI deposit, currency
+and leverage are explicit required inputs; they are not inferred from generic
+defaults.
+
+Capture a profile on the Windows machine where MT5 is installed:
+
+```powershell
+python scripts/capture_mt5_profile.py --symbol "EURUSD@" --output runs/mt5/broker_profile.json
+```
+
+Then prepare a tester run using the actual values confirmed by that profile
+and a deliberately selected tester deposit:
+
+```powershell
+python scripts/prepare_mt5_tester.py --run-id "wf-001" --symbol "EURUSD@" --timeframe M1 --start 2024-01-01 --end 2024-02-01 --deposit [TESTER_DEPOSIT] --currency [ACCOUNT_CURRENCY] --leverage 1:[ACCOUNT_LEVERAGE] --broker-profile runs/mt5/broker_profile.json --output runs/mt5
+```
+
+Compile `mt5/Experts/ForexAI/ForexAI_TesterBridge.mq5` in MetaEditor for the
+same terminal data folder before launch. The Strategy Tester EA independently
+checks the configured server, account currency, leverage, demo mode and
+initial tester deposit. A broker profile does not currently discover broker
+commission schedules; these must be recorded and reconciled from account
+conditions and tester deal/report outputs.

@@ -141,6 +141,9 @@ def test_failed_initialization_fails_closed():
 
 def test_environment_profile_is_sanitized_and_preserves_exact_symbol():
     class ProfileMT5(FakeMT5):
+        def terminal_info(self):
+            return {"name": "MetaTrader 5", "build": 5500, "connected": True, "trade_allowed": True}
+
         def account_info(self):
             return SimpleNamespace(_asdict=lambda: {
                 "login": 123456, "name": "Private Name", "company": "WMMARKETS",
@@ -167,6 +170,7 @@ def test_environment_profile_is_sanitized_and_preserves_exact_symbol():
     assert profile["symbol"] == "EURUSD@"
     assert profile["account"]["server"] == "WMMarkets-Demo"
     assert profile["symbol_spec"]["trade_contract_size"] == 100000.0
+    assert profile["terminal"]["build"] == 5500
     assert "login" not in profile["account"]
     assert "name" not in profile["account"]
     assert profile["privacy"]["credentials_included"] is False
@@ -175,6 +179,9 @@ def test_environment_profile_is_sanitized_and_preserves_exact_symbol():
 
 def test_environment_profile_rejects_missing_execution_metadata():
     class IncompleteMT5(FakeMT5):
+        def terminal_info(self):
+            return {"name": "MetaTrader 5", "build": 5500, "connected": True}
+
         def account_info(self):
             return SimpleNamespace(_asdict=lambda: {"currency": "USD"})
 
@@ -184,5 +191,31 @@ def test_environment_profile_rejects_missing_execution_metadata():
     client = MT5ReadOnlyClient(IncompleteMT5())
     client.connect()
     with pytest.raises(MT5RequestError, match="missing required fields"):
+        client.environment_profile("EURUSD@")
+    client.close()
+
+
+def test_environment_profile_requires_connected_terminal_and_valid_volume_limits():
+    class DisconnectedMT5(FakeMT5):
+        def terminal_info(self):
+            return {"build": 5500, "connected": False}
+
+        def account_info(self):
+            return SimpleNamespace(_asdict=lambda: {
+                "company": "WMMARKETS", "server": "WMMarkets-Demo", "currency": "USD",
+                "leverage": 100, "trade_mode": 0,
+            })
+
+        def symbol_info(self, symbol):
+            return SimpleNamespace(_asdict=lambda: {
+                "name": symbol, "digits": 5, "point": 0.00001,
+                "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+                "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+                "trade_exemode": 2, "trade_calc_mode": 0, "swap_mode": 1,
+            })
+
+    client = MT5ReadOnlyClient(DisconnectedMT5())
+    client.connect()
+    with pytest.raises(MT5RequestError, match="must be connected"):
         client.environment_profile("EURUSD@")
     client.close()

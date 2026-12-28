@@ -220,6 +220,21 @@ class MT5ReadOnlyClient:
                 for key in ("name", "build", "connected", "trade_allowed")
                 if key in raw_terminal
             }
+        if not isinstance(terminal.get("build"), int) or terminal["build"] <= 0:
+            raise MT5RequestError("MT5 terminal profile is missing a valid build number")
+        if terminal.get("connected") is not True:
+            raise MT5RequestError("MT5 terminal must be connected when the broker profile is captured")
+
+        positive_symbol_fields = (
+            "point", "trade_contract_size", "trade_tick_size",
+            "volume_min", "volume_max", "volume_step",
+        )
+        for field in positive_symbol_fields:
+            value = symbol_spec.get(field)
+            if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise MT5RequestError(f"MT5 symbol profile has invalid {field}")
+        if symbol_spec["volume_max"] < symbol_spec["volume_min"]:
+            raise MT5RequestError("MT5 symbol profile has volume_max below volume_min")
         return {
             "schema_version": 1,
             "captured_at_utc": datetime.now(timezone.utc).isoformat(),

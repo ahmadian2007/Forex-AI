@@ -277,7 +277,46 @@ def run_terminal(
         raise MT5TesterError("tester.ini or expert_inputs.set is missing from the run directory")
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     run_id = manifest["run_id"]
+    broker_profile = manifest.get("broker_profile")
+    profile_file = folder / "broker_profile.json"
+    if not broker_profile or not profile_file.is_file():
+        raise MT5TesterError("a freshly captured broker profile is required before launching the Strategy Tester")
+    if sha256_file(profile_file) != broker_profile.get("sha256"):
+        raise MT5TesterError("broker profile checksum does not match the run manifest")
+    try:
+        profile_data = json.loads(profile_file.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise MT5TesterError("run broker profile is not valid JSON") from exc
+    account = profile_data.get("account") or {}
+    symbol_spec = profile_data.get("symbol_spec") or {}
+    config = manifest.get("config") or {}
+    if profile_data.get("symbol") != config.get("symbol") or symbol_spec.get("name") != config.get("symbol"):
+        raise MT5TesterError("broker profile exact symbol does not match tester configuration")
+    if account.get("server") != config.get("expected_server"):
+        raise MT5TesterError("broker profile server does not match tester configuration")
+    if account.get("currency") != config.get("currency"):
+        raise MT5TesterError("broker profile currency does not match tester configuration")
+    if account.get("leverage") != int(str(config.get("leverage", "")).split(":")[-1]):
+        raise MT5TesterError("broker profile leverage does not match tester configuration")
+    if account.get("trade_mode") != 0:
+        raise MT5TesterError("tester launch is restricted to the verified demo account profile")
+    terminal_profile = profile_data.get("terminal") or {}
+    if terminal_profile.get("connected") is not True or not isinstance(terminal_profile.get("build"), int):
+        raise MT5TesterError("broker profile lacks connected terminal/build evidence")
+    captured = datetime.fromisoformat(profile_data["captured_at_utc"])
+    if captured.tzinfo is None or (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds() > 86400:
+        raise MT5TesterError("broker profile is older than 24 hours; recapture before launching")
     profile = Path(tester_profile_dir)
+    data_folder = profile.parents[2]
+    compiled_ea = data_folder / "MQL5" / "Experts" / "ForexAI" / "ForexAI_TesterBridge.ex5"
+    if not compiled_ea.is_file():
+        raise MT5TesterError(f"compiled EA not found in this terminal data folder: {compiled_ea}")
+    compiled_ea_sha256 = sha256_file(compiled_ea)
+    manifest["compiled_ea"] = {
+        "path": str(compiled_ea), "sha256": compiled_ea_sha256,
+        "terminal_build": terminal_profile["build"],
+    }
+    _json_write(folder / "manifest.json", manifest)
     profile.mkdir(parents=True, exist_ok=True)
     installed_set = profile / f"{run_id}.set"
     if installed_set.exists():
