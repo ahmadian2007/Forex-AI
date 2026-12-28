@@ -139,3 +139,24 @@ def test_resume_refuses_to_overwrite_existing_run_directory(tmp_path):
             env, first_dir, config=config,
             resume_checkpoint=model, resume_replay_buffer=replay,
         )
+
+
+def test_training_rejects_validation_or_unpartitioned_manifest(tmp_path):
+    frame = quotes()
+    dataset = tmp_path / "validation.parquet"
+    manifest_path = write_parquet_dataset(
+        frame, dataset, provider="synthetic-fixture", instrument="EURUSD",
+        source_reference="test fixture", license_notes="Synthetic test data",
+        extra_metadata={
+            "partition": "validation",
+            "final_test_locked": False,
+            "parent_dataset_sha256": "a" * 64,
+        },
+    )
+    env = GymnasiumQuoteTradingEnv(frame, lookback=10)
+    with pytest.raises(ValueError, match="train partition"):
+        train_dqn(
+            env, tmp_path / "invalid-run",
+            config=DQNConfig(total_timesteps=8),
+            dataset_manifest_path=manifest_path,
+        )
