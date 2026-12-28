@@ -140,6 +140,8 @@ def verify_mt5_onnx_parity(
         raise ValueError("MQL5 parity result is not marked passed")
     if result.get("error", ""):
         raise ValueError("MQL5 parity result contains an error message")
+    if result.get("model_file") != "ForexAI\\policy.onnx" or result.get("vectors_file") != "ForexAI\\parity_vectors.csv":
+        raise ValueError("MQL5 result file paths do not match the prepared parity assets")
     if not result.get("run_id"):
         raise ValueError("MQL5 parity result is missing run_id")
     if result.get("model_sha256") != expected_model_sha:

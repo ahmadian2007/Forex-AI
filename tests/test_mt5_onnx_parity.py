@@ -48,16 +48,19 @@ def test_verify_mt5_onnx_parity_checks_actual_hashes_and_machine_result(tmp_path
     result = tmp_path / "parity_result.csv"
     with result.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=[
-            "run_id", "status", "model_sha256", "vectors_sha256", "vector_count",
-            "mismatch_count", "terminal_build", "input_name", "output_name", "observation_dim",
+            "run_id", "status", "model_file", "model_sha256", "vectors_file", "vectors_sha256",
+            "vector_count", "mismatch_count", "terminal_build", "input_name", "output_name",
+            "observation_dim", "error",
         ])
         writer.writeheader()
         writer.writerow({
             "run_id": "run-001", "status": "passed",
-            "model_sha256": manifest["onnx_sha256"],
+            "model_file": "ForexAI\\policy.onnx", "model_sha256": manifest["onnx_sha256"],
+            "vectors_file": "ForexAI\\parity_vectors.csv",
             "vectors_sha256": manifest["mql5_parity_vectors_csv_sha256"],
             "vector_count": 1, "mismatch_count": 0, "terminal_build": 5500,
             "input_name": "observation", "output_name": "action", "observation_dim": 1,
+            "error": "",
         })
     terminal = tmp_path / "terminal"
     preparation_path = prepare_mt5_onnx_parity(root, terminal, run_id="run-001")
