@@ -75,10 +75,9 @@ def performance_metrics(
     drawdowns = values / peaks - 1.0
     mean_return = float(step_returns.mean())
     std_return = float(step_returns.std(ddof=1)) if len(step_returns) > 1 else 0.0
-    downside = step_returns[step_returns < 0]
-    downside_std = float(downside.std(ddof=1)) if len(downside) > 1 else 0.0
+    downside_deviation = float(np.sqrt(np.mean(np.minimum(step_returns, 0.0) ** 2)))
     sharpe = _ratio(mean_return, std_return)
-    sortino = _ratio(mean_return, downside_std)
+    sortino = _ratio(mean_return, downside_deviation)
     q05 = float(np.quantile(step_returns, 0.05))
     cvar = float(step_returns[step_returns <= q05].mean())
 
@@ -94,6 +93,7 @@ def performance_metrics(
         "max_drawdown": float(-drawdowns.min()),
         "sharpe_per_step": sharpe,
         "sortino_per_step": sortino,
+        "downside_deviation_per_step": downside_deviation,
         "cvar_95_per_step": cvar,
         "closed_trade_count": int(len(trades)),
         "win_rate": float(len(wins) / len(trades)) if len(trades) else None,
