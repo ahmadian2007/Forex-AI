@@ -97,3 +97,8 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     assert metadata["dataset_manifest"]["data_sha256"] == manifest["sha256"]
     assert metadata["dataset_manifest"]["partition"] == "train"
     assert metadata["dataset_manifest"]["parent_dataset_sha256"] == "a" * 64
+    import hashlib
+    model_file = run_dir / "dqn_final.zip"
+    replay_file = run_dir / "dqn_final_replay_buffer.pkl"
+    assert metadata["model_sha256"] == hashlib.sha256(model_file.read_bytes()).hexdigest()
+    assert metadata["replay_buffer_sha256"] == hashlib.sha256(replay_file.read_bytes()).hexdigest()
