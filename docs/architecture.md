@@ -70,3 +70,8 @@ Local CSV adapters are available for Dukascopy-node tick exports and HistData Ge
 ## Training episode sampling
 
 Training can sample seeded random contiguous windows from the training partition. Each episode has a finite configured transition length, and the sampled start is constrained so the entire episode remains within that partition. Evaluation disables random starts and traverses the complete validation/test partition deterministically. This avoids repeatedly replaying only the same prefix of the training dataset while keeping validation and test data outside training.
+
+
+## Policy observation state
+
+In addition to the trailing log-return and spread-fraction windows, the policy observation includes current position direction, unrealized P&L normalized by initial balance, realized balance return, and remaining fraction of a finite training episode. This makes realized account changes and the known training-window horizon observable to a feed-forward DQN. For full-partition evaluation, the horizon feature is a constant sentinel of 1.0 because the evaluation endpoint is not exposed as a tradable forecast target. The observation schema and dimensions are stored in run metadata so model artifacts can be checked against their environment.
