@@ -50,3 +50,27 @@ def test_new_training_refuses_to_overwrite_existing_run(tmp_path):
     (destination / "important.txt").write_text("keep")
     with pytest.raises(FileExistsError):
         train_dqn(env, destination, config=DQNConfig(total_timesteps=8))
+
+
+def test_dqn_training_can_resume_from_model_and_replay_buffer(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=1000)
+    config = DQNConfig(
+        total_timesteps=32, learning_rate=1e-3, buffer_size=256,
+        learning_starts=8, batch_size=8, train_freq=4,
+        target_update_interval=16, checkpoint_frequency=16,
+        seed=19, device="cpu",
+    )
+    first_dir = tmp_path / "first"
+    first_model = train_dqn(env, first_dir, config=config)
+    first_buffer = first_dir / "dqn_final_replay_buffer.pkl"
+
+    resumed_dir = tmp_path / "resumed"
+    resumed_model = train_dqn(
+        env, resumed_dir, config=config,
+        resume_checkpoint=first_model,
+        resume_replay_buffer=first_buffer,
+    )
+    metadata = json.loads((resumed_dir / "run_metadata.json").read_text())
+    assert resumed_model.is_file()
+    assert metadata["num_timesteps"] >= 64
+    assert metadata["resume_checkpoint"] == str(first_model)
