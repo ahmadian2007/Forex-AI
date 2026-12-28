@@ -91,7 +91,7 @@ void OnStart()
       return;
      }
 
-   long session = OnnxCreate(InpModelFile, ONNX_DEFAULT);
+   long session = OnnxCreate(InpModelFile, 0);
    if(session == INVALID_HANDLE)
      {
       int error = GetLastError();

@@ -38,7 +38,9 @@ def test_prepare_mt5_onnx_parity_copies_and_hashes_artifacts(tmp_path):
     assert prep["model_sha256"] == manifest["onnx_sha256"]
     assert (terminal / "MQL5" / "Files" / "ForexAI" / "policy.onnx").is_file()
     assert (terminal / "MQL5" / "Files" / "ForexAI" / "parity_vectors.csv").is_file()
-    assert (terminal / "MQL5" / "Presets" / "ForexAI_ONNXParityTest-run-001.set").is_file()
+    preset = terminal / "MQL5" / "Presets" / "ForexAI_ONNXParityTest-run-001.set"
+    assert preset.is_file()
+    assert "InpRunId=run-001" in preset.read_text()
 
 
 def test_verify_mt5_onnx_parity_checks_actual_hashes_and_machine_result(tmp_path):
@@ -57,9 +59,11 @@ def test_verify_mt5_onnx_parity_checks_actual_hashes_and_machine_result(tmp_path
             "vector_count": 1, "mismatch_count": 0, "terminal_build": 5500,
             "input_name": "observation", "output_name": "action", "observation_dim": 1,
         })
+    terminal = tmp_path / "terminal"
+    preparation_path = prepare_mt5_onnx_parity(root, terminal, run_id="run-001")
     output = verify_mt5_onnx_parity(
         root, result, root / "policy.onnx", root / "parity_vectors.csv",
-        tmp_path / "verified.json",
+        tmp_path / "verified.json", preparation_manifest_path=preparation_path,
     )
     report = json.loads(output.read_text())
     assert report["status"] == "passed"

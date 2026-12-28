@@ -22,7 +22,19 @@ Each export contains:
 
 ## MQL5 runtime parity test
 
-Copy `policy.onnx` and `parity_vectors.csv` into the terminal data folder under `MQL5/Files/ForexAI/`. Compile and run `mt5/Scripts/ForexAI_ONNXParityTest.mq5` from MetaEditor/Navigator. Set `InpObservationDim` to the second dimension in `export_manifest.json` (it is `2 * lookback + 4` for observation schema v1). The script loads the ONNX file, configures batch-1 input/output shapes, and checks that MQL5 returns exactly the same integer action for every supplied validation vector. It does not submit orders.
+On Windows, prepare the terminal data folder and a script preset with the verified files and hashes:
+
+```powershell
+python scripts/prepare_mt5_onnx_parity.py --export-dir exports/EURUSD-dqn --terminal-data-dir "[MT5_DATA_FOLDER]" --run-id eurusd-dqn-onnx-001
+```
+
+This copies the model and CSV vectors to `MQL5/Files/ForexAI/` and creates a preset in `MQL5/Presets/`. Compile and run `mt5/Scripts/ForexAI_ONNXParityTest.mq5` from MetaEditor/Navigator, loading that preset. The script checks tensor names, configures batch-1 input/output shapes, runs every declared vector on CPU, and writes a machine-readable `parity_result.csv` without submitting orders.
+
+After the run, verify the result against the actual copied files:
+
+```powershell
+python scripts/verify_mt5_onnx_parity.py --export-dir exports/EURUSD-dqn --result-csv "[MT5_DATA_FOLDER]\\MQL5\\Files\\ForexAI\\parity_result.csv" --model-file "[MT5_DATA_FOLDER]\\MQL5\\Files\\ForexAI\\policy.onnx" --vectors-file "[MT5_DATA_FOLDER]\\MQL5\\Files\\ForexAI\\parity_vectors.csv" --preparation-manifest exports/EURUSD-dqn/mt5_parity_preparation_eurusd-dqn-onnx-001.json --output exports/EURUSD-dqn/mt5_parity_verification.json
+```
 
 MQL5's official API loads ONNX files relative to `MQL5/Files`, sets tensor shapes before inference, and runs the graph with `OnnxRun`:
 - [OnnxCreate](https://www.mql5.com/en/docs/onnx/onnxcreate)

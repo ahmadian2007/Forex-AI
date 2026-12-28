@@ -64,10 +64,15 @@ def prepare_mt5_onnx_parity(
     presets_dir = Path(terminal_data_dir) / "MQL5" / "Presets"
     files_dir.mkdir(parents=True, exist_ok=True)
     presets_dir.mkdir(parents=True, exist_ok=True)
+    output = root / f"mt5_parity_preparation_{run_id}.json"
+    if output.exists():
+        raise FileExistsError(f"parity preparation manifest already exists: {output}")
     copied = {}
     for name in ("policy.onnx", "parity_vectors.csv"):
         source, expected = sources[name]
         destination = files_dir / name
+        if destination.exists():
+            raise FileExistsError(f"refusing to overwrite existing terminal parity file: {destination}")
         shutil.copy2(source, destination)
         actual = _sha256(destination)
         if actual != expected:
@@ -77,10 +82,12 @@ def prepare_mt5_onnx_parity(
     preset_path = presets_dir / f"ForexAI_ONNXParityTest-{run_id}.set"
     if preset_path.exists():
         raise FileExistsError(f"MT5 parity preset already exists: {preset_path}")
-    shutil.copy2(sources["ForexAI_ONNXParityTest.set"][0], preset_path)
+    preset_text = sources["ForexAI_ONNXParityTest.set"][0].read_text(encoding="utf-8")
+    if preset_text.count("InpRunId=") != 1:
+        raise ValueError("exported MT5 parity preset must contain exactly one InpRunId")
+    preset_text = re.sub(r"^InpRunId=.*$", f"InpRunId={run_id}", preset_text, flags=re.MULTILINE)
+    preset_path.write_text(preset_text, encoding="utf-8")
     preset_sha = _sha256(preset_path)
-    if preset_sha != sources["ForexAI_ONNXParityTest.set"][1]:
-        raise ValueError("copied MT5 parity preset checksum mismatch")
 
     preparation = {
         "schema_version": 1,
@@ -95,9 +102,8 @@ def prepare_mt5_onnx_parity(
         "preset": {"path": str(preset_path), "sha256": preset_sha},
         "launch_performed": False,
     }
-    output = root / f"mt5_parity_preparation_{run_id}.json"
-    if output.exists():
-        raise FileExistsError(f"parity preparation manifest already exists: {output}")
+    preparation["source_preset_sha256"] = sources["ForexAI_ONNXParityTest.set"][1]
+    preparation["preset"]["sha256"] = preset_sha
     output.write_text(json.dumps(preparation, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return output
 
@@ -108,6 +114,8 @@ def verify_mt5_onnx_parity(
     model_file: str | Path,
     vectors_file: str | Path,
     output_path: str | Path,
+    *,
+    preparation_manifest_path: str | Path | None = None,
 ) -> Path:
     """Verify MQL5 result claims against the actual copied model and vector hashes."""
     root, manifest = _load_export_manifest(export_dir)
@@ -130,6 +138,10 @@ def verify_mt5_onnx_parity(
         raise ValueError("copied parity-vector checksum does not match export manifest")
     if result.get("status") != "passed":
         raise ValueError("MQL5 parity result is not marked passed")
+    if result.get("error", ""):
+        raise ValueError("MQL5 parity result contains an error message")
+    if not result.get("run_id"):
+        raise ValueError("MQL5 parity result is missing run_id")
     if result.get("model_sha256") != expected_model_sha:
         raise ValueError("MQL5 result model hash does not match the export")
     if result.get("vectors_sha256") != expected_vectors_sha:
@@ -145,6 +157,18 @@ def verify_mt5_onnx_parity(
     terminal_build = int(result.get("terminal_build", "0"))
     if terminal_build <= 0:
         raise ValueError("MQL5 result is missing a valid terminal build number")
+    preparation = None
+    if preparation_manifest_path is not None:
+        preparation = json.loads(Path(preparation_manifest_path).read_text(encoding="utf-8"))
+        if preparation.get("run_id") != result.get("run_id"):
+            raise ValueError("MQL5 result run_id does not match its preparation manifest")
+        if preparation.get("source_export_manifest_sha256") != _sha256(root / "export_manifest.json"):
+            raise ValueError("preparation manifest belongs to a different ONNX export")
+        terminal_files = preparation.get("terminal_files") or {}
+        if terminal_files.get("policy.onnx", {}).get("sha256") != actual_model_sha:
+            raise ValueError("prepared model hash does not match the verified terminal model")
+        if terminal_files.get("parity_vectors.csv", {}).get("sha256") != actual_vectors_sha:
+            raise ValueError("prepared vector hash does not match the verified terminal vectors")
 
     target = Path(output_path)
     if target.exists():
@@ -164,6 +188,7 @@ def verify_mt5_onnx_parity(
         "terminal_build": terminal_build,
         "mql5_result_csv_sha256": _sha256(result_path),
         "export_manifest_sha256": _sha256(root / "export_manifest.json"),
+        "preparation_manifest_sha256": _sha256(preparation_manifest_path) if preparation_manifest_path else None,
         "locked_test_used": False,
     }
     target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
