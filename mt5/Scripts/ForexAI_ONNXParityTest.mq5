@@ -54,12 +54,13 @@ void WriteResult(const string status, const int tested, const int mismatches,
       PrintFormat("ForexAI ONNX parity: cannot write result CSV, error=%d", GetLastError());
       return;
      }
-   FileWrite(file, "run_id", "status", "model_sha256", "vectors_sha256",
-             "vector_count", "mismatch_count", "terminal_build",
-             "input_name", "output_name", "observation_dim", "error");
-   FileWrite(file, InpRunId, status, g_actual_model_sha256, g_actual_vectors_sha256,
-             tested, mismatches, (long)TerminalInfoInteger(TERMINAL_BUILD),
-             input_name, output_name, InpObservationDim, error);
+   FileWrite(file, "run_id", "status", "model_file", "model_sha256",
+             "vectors_file", "vectors_sha256", "vector_count", "mismatch_count",
+             "terminal_build", "input_name", "output_name", "observation_dim", "error");
+   FileWrite(file, InpRunId, status, InpModelFile, g_actual_model_sha256,
+             InpVectorsFile, g_actual_vectors_sha256, tested, mismatches,
+             (long)TerminalInfoInteger(TERMINAL_BUILD), input_name, output_name,
+             InpObservationDim, error);
    FileClose(file);
   }
 
