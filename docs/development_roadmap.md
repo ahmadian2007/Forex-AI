@@ -15,6 +15,8 @@
 - [ ] Implement provider-specific ingestion adapters and symbol metadata.
 - [ ] Expand gap, stale-quote, session, and source-specific quality diagnostics.
 - [x] Add reusable chronological splits with purge gaps.
+- [x] Add an optional read-only MT5 connector for historical ticks/bars and account/symbol metadata, with mock-based tests.
+- [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
 
 ## Phase 2 — Causal features and execution
 - [x] Implement trailing-only quote features and future-mutation leakage tests.
@@ -43,11 +45,14 @@
 - [ ] Risk-adjusted and tail-risk metrics, calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
 
-## Phase 5 — Paper trading
-- [ ] Broker adapter in a separate module/process.
-- [ ] Demo/paper account only, with independent risk limits and monitoring.
-- [ ] Compare live paper fills against simulator assumptions.
-- [ ] Model approval, versioning, rollback, and kill switch.
+## Phase 5 — MT5 demo / paper trading
+- [x] Isolated read-only MT5 terminal adapter with injectable API and mocked tests.
+- [ ] Add a broker-neutral interface and normalized symbol/account metadata model.
+- [ ] Add live quote polling/streaming with stale-data and disconnect detection.
+- [ ] Add an MT5 demo-only order adapter behind explicit opt-in and independent risk checks.
+- [ ] Reconcile orders, deals, positions, commissions, swap and account equity against broker records.
+- [ ] Compare live demo fills against simulator assumptions; record slippage and execution diagnostics.
+- [ ] Model approval, versioning, rollback, monitoring, and kill switch.
 
 ## Phase 6 — Controlled live deployment (future, gated)
 - [ ] Explicit human approval and documented acceptance criteria.
