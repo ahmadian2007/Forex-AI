@@ -27,8 +27,10 @@
 - [x] Implement a Gymnasium adapter with a strict trailing observation boundary.
 - [x] Add no-trade, seeded-random and buy-and-hold baselines.
 - [x] Add episode metrics for net return, drawdown, risk, exposure, turnover and closed trades.
-- [ ] Add discrete DQN and PPO training scripts only after the execution model is sufficiently complete.
-- [ ] Add deterministic smoke training and checkpoint/resume tests.
+- [x] Add an optional Stable-Baselines3 DQN training helper with configuration, metadata, model checkpoints and replay-buffer saving/resumption.
+- [x] Add a CLI that accepts only a manifest-marked training partition.
+- [x] Add an optional CPU DQN smoke-training workflow.
+- [ ] Add PPO baseline and compare it with DQN only after the simulator's missing market mechanics are implemented.
 
 ## Phase 4 — Evaluation and research
 - [ ] Chronological train/validation/locked-test protocol.
