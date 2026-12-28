@@ -124,11 +124,12 @@ def test_dqn_qrdqn_ppo_complete_one_fold_seeded_walk_forward(tmp_path):
     for algorithm in ("DQN", "QRDQN", "PPO"):
         result = report["models"][algorithm]
         assert result["aggregate"]["fold_count"] == 1
-        assert len(list((tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).rglob("artifact_manifest.json"))) == 1
-
-
-        run_dir = next((tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).glob("fold-*-seed-13"))
-        artifact = json.loads((run_dir / "artifact_manifest.json").read_text())
+        artifact_paths = list(
+            (tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).rglob("artifact_manifest.json")
+        )
+        assert len(artifact_paths) == 1
+        run_dir = artifact_paths[0].parent
+        artifact = json.loads(artifact_paths[0].read_text())
         model_path = run_dir / artifact["model_file"]
         metadata_path = run_dir / "run_metadata.json"
         validation_env = GymnasiumQuoteTradingEnv(
