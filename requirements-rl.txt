@@ -1,0 +1,5 @@
+# Install only for agent/environment development.
+-r requirements.txt
+gymnasium
+stable-baselines3
+torch
