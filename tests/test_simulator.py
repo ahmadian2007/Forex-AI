@@ -127,3 +127,13 @@ def test_simulator_rejects_duplicate_availability_timestamps():
     quotes.loc[10, "available_at"] = quotes.loc[9, "available_at"]
     with pytest.raises(ValueError, match="must be unique"):
         QuoteTradingSimulator(quotes, lookback=5)
+
+
+def test_same_millisecond_quotes_use_preserved_source_order():
+    quotes = tape(50)
+    quotes.loc[6, "timestamp"] = quotes.loc[5, "timestamp"]
+    env = QuoteTradingSimulator(quotes, lookback=5)
+    _, _, _, _, info = env.step(1)
+    assert info["decision_index"] == 5
+    assert info["fill_index"] == 6
+    assert info["decision_time"] == info["fill_time"]
