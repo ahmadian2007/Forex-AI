@@ -45,13 +45,13 @@
 
 ## Phase 4 — Evaluation and research
 - [ ] Chronological train/validation/locked-test protocol.
-- [ ] Walk-forward folds, purge/embargo, and cross-pair tests.
+- [x] Add expanding/rolling walk-forward fold planning with timestamp-group purging and immutable validation comparison reports; training orchestration, multiple seeds, and cross-pair tests remain pending.
 - [ ] Cost and slippage stress tests.
 - [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.
 - [ ] Calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
 - [x] Add a shared deterministic single-partition SB3 evaluator for DQN/QR-DQN with model hashing, full equity curve, action counts, environment provenance, and locked-test authorization.
-- [ ] Extend to walk-forward folds, multiple seeds, cross-model comparison tables, and immutable model-artifact manifests.
+- [ ] Integrate fold planning with fresh per-fold/per-seed training runs, common execution settings, cross-model comparison tables, and immutable model-artifact manifests.
 - [ ] Frozen model export plus Python/MQL5 feature/action parity tests before any MT5 inference use.
 
 ## Phase 5 — MT5 demo / paper trading
