@@ -12,6 +12,7 @@ dependencies = ["numpy", "pandas", "pyarrow", "PyYAML", "gymnasium"]
 
 [project.optional-dependencies]
 rl = ["gymnasium", "stable-baselines3", "sb3-contrib", "torch"]
+onnx = ["onnx>=1.16", "onnxruntime>=1.18"]
 mt5 = ["MetaTrader5>=5.0.45; platform_system == 'Windows'"]
 test = ["pytest"]
 
