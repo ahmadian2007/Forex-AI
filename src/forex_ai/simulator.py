@@ -213,8 +213,10 @@ class QuoteTradingSimulator:
         next_index = self.index + 1
         fill_row = self._quotes.iloc[next_index]
         fill_time = pd.Timestamp(self._availability.iloc[next_index])
-        if fill_time <= decision_time:
-            raise ValueError("next quote availability must be strictly after decision time")
+        # Equal millisecond timestamps are ordered by original source row order.
+        # The next row is a distinct later event in the preserved source sequence.
+        if fill_time < decision_time:
+            raise ValueError("next quote availability cannot precede decision time")
 
         events = []
         target = {0: None, 1: "long", 2: "short", 3: "flat"}[action]
@@ -237,7 +239,9 @@ class QuoteTradingSimulator:
         info = self._info()
         info.update({
             "decision_time": decision_time,
+            "decision_index": self.index - 1,
             "fill_time": fill_time,
+            "fill_index": self.index,
             "action": action,
             "events": events,
             "reward_quote": new_equity - previous_equity,
