@@ -210,6 +210,7 @@ def test_environment_profile_requires_connected_terminal_and_valid_volume_limits
             return SimpleNamespace(_asdict=lambda: {
                 "name": symbol, "digits": 5, "point": 0.00001,
                 "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+                "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
                 "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
                 "trade_exemode": 2, "trade_calc_mode": 0, "swap_mode": 1,
             })
