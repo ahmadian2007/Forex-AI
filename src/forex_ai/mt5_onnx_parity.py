@@ -144,9 +144,9 @@ def verify_mt5_onnx_parity(
         raise ValueError("MQL5 result file paths do not match the prepared parity assets")
     if not result.get("run_id"):
         raise ValueError("MQL5 parity result is missing run_id")
-    if result.get("model_sha256") != expected_model_sha:
+    if str(result.get("model_sha256", "")).lower() != expected_model_sha.lower():
         raise ValueError("MQL5 result model hash does not match the export")
-    if result.get("vectors_sha256") != expected_vectors_sha:
+    if str(result.get("vectors_sha256", "")).lower() != expected_vectors_sha.lower():
         raise ValueError("MQL5 result vector hash does not match the export")
     if int(result.get("vector_count", "-1")) != expected_count:
         raise ValueError("MQL5 did not process the expected number of parity vectors")
