@@ -23,7 +23,7 @@ The `foundation` branch contains:
 - no-trade, buy-and-hold and seeded-random baselines;
 - net-equity evaluation metrics and optional Stable-Baselines3 DQN, QR-DQN, and PPO training candidates with reproducible run metadata and checkpoints;
 - standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent;
-- an optional, read-only MT5 terminal adapter for account/symbol inspection and UTC historical tick/bar retrieval, with mocked tests and no order-submission capability;
+- an optional, read-only MT5 terminal adapter for account/symbol inspection and UTC historical tick/bar retrieval, plus an auditable tick-export CLI that preserves raw ticks and explicitly counts filtered non-quote/crossed rows;
 - an MT5 Strategy Tester proof-of-concept EA (deterministic long/flat baseline), sanitized demo broker-profile capture, launch gates for the exact broker/symbol and compiled EA, run manifest and append-only lifecycle log, explicit tester completion/report verification, transition and deal-ledger ingestion (commission, swap, profit and fee), and artifact reconciliation. The EA remains hard-gated to Strategy Tester. MetaEditor compilation and a real terminal Strategy Tester pass are still pending. See [the MT5 tester POC guide](docs/mt5_tester_poc.md) and [tester architecture](docs/mt5_strategy_tester.md).
 - a staged AI model development plan covering the existing DQN baseline, QR-DQN, PPO, later temporal/recurrent models, supervised diagnostic benchmarks, model artifact provenance, and Python/MQL5 inference parity gates. See [AI model development](docs/ai_model_development.md).
 

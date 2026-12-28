@@ -61,3 +61,21 @@ To retrieve OHLC bars, use `rates_range(symbol, timeframe, start, end)`. The tim
 ## Safety boundary
 
 This module contains no order-submission methods. The next step is to define a broker-neutral interface and a separate demo-only execution adapter. Before any order capability is added, implement account-currency conversion, margin/leverage, financing, stop execution, gaps/slippage, stop-out, broker volume constraints, idempotent order handling, reconciliation, independent risk limits, and a fail-closed kill switch. Real-money trading remains disabled until explicit human approval and successful forward demo validation.
+
+
+## Exporting MT5 historical ticks
+
+On the connected WMMARKETS demo terminal, export an exact symbol and
+timezone-aware interval without inventing quote receive time:
+
+```powershell
+python scripts/export_mt5_quotes.py --symbol "EURUSD@" --start "2024-01-01T00:00:00Z" --end "2024-02-01T00:00:00Z" --license-notes "[record the broker data-use terms reviewed]" --output-dir data/mt5/EURUSD-at-2024-01
+```
+
+The export directory contains the raw MT5 tick response, a canonical
+bid/ask-only Parquet dataset, its dataset manifest, and an export manifest
+with server/build/symbol metadata, hashes, query interval, and explicit counts
+of rows dropped because they were not valid two-sided quotes or were crossed.
+Source order and duplicate event timestamps are preserved; no availability
+timestamp is fabricated. The CLI is read-only and refuses non-demo accounts,
+wrong servers, or output-directory overwrites.
