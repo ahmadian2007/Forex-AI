@@ -137,3 +137,18 @@ def test_same_millisecond_quotes_use_preserved_source_order():
     assert info["decision_index"] == 5
     assert info["fill_index"] == 6
     assert info["decision_time"] == info["fill_time"]
+
+
+def test_episode_end_forces_liquidation_with_close_costs():
+    env = QuoteTradingSimulator(
+        tape(40), lookback=5, units=1000, episode_length=2,
+        commission_quote_per_unit_per_side=0.00001,
+    )
+    env.step(1)
+    _, _, terminated, _, info = env.step(0)
+    assert terminated is True
+    assert info["position"] is None
+    assert info["events"][-1]["event"] == "close"
+    assert info["events"][-1]["forced"] is True
+    assert info["events"][-1]["reason"] == "episode_end"
+    assert info["exposure_during_transition"] is True
