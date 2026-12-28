@@ -68,7 +68,7 @@ def test_evaluation_rejects_randomized_or_finite_training_env(tmp_path):
         )
 
 
-def test_evaluation_requires_fresh_output_directory(tmp_path):
+def test_evaluation_requires_fresh_output_directory_before_policy_execution(tmp_path):
     artifact = tmp_path / "policy.zip"
     artifact.write_bytes(b"frozen-policy")
     output = tmp_path / "out"
@@ -77,5 +77,23 @@ def test_evaluation_requires_fresh_output_directory(tmp_path):
     with pytest.raises(FileExistsError, match="empty"):
         evaluate_sb3_model(
             HoldPolicy(), artifact, make_env(), output,
+            algorithm="DQN", partition="validation",
+        )
+
+
+class FailingPolicy:
+    def predict(self, observation, deterministic=False):
+        raise AssertionError("policy must not run when output directory is not empty")
+
+
+def test_nonempty_output_directory_is_rejected_before_evaluation(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "keep.txt").write_text("do not overwrite")
+    with pytest.raises(FileExistsError, match="empty"):
+        evaluate_sb3_model(
+            FailingPolicy(), artifact, make_env(), output,
             algorithm="DQN", partition="validation",
         )

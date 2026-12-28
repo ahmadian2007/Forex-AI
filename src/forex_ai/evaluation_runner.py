@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -42,26 +43,39 @@ def evaluate_sb3_model(
     if simulator.random_start or simulator.episode_length is not None:
         raise ValueError("evaluation requires random_start=False and the full partition")
 
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    if any(destination.iterdir()):
+        raise FileExistsError("evaluation output_dir must be empty")
+
+    started_at = datetime.now(timezone.utc)
     observation, info = env.reset(seed=0)
     equity = [float(info["equity"])]
+    if not math.isfinite(equity[0]) or equity[0] <= 0:
+        raise ValueError("evaluation environment returned invalid initial equity")
     actions: dict[str, int] = {}
     steps = 0
     terminated = truncated = False
     while not (terminated or truncated):
         action, _ = model.predict(observation, deterministic=True)
-        action_value = int(action)
+        action_array = __import__("numpy").asarray(action)
+        if action_array.size != 1:
+            raise ValueError("single-environment policy must return exactly one action")
+        action_value = int(action_array.item())
         actions[str(action_value)] = actions.get(str(action_value), 0) + 1
         observation, _reward, terminated, truncated, info = env.step(action_value)
-        equity.append(float(info["equity"]))
+        current_equity = float(info["equity"])
+        if not math.isfinite(current_equity) or current_equity <= 0:
+            raise ValueError("evaluation environment returned invalid equity")
+        equity.append(current_equity)
         steps += 1
+
+    if truncated or not terminated:
+        raise RuntimeError("evaluation must finish the complete partition without truncation")
 
     metrics = calculate_performance_metrics(
         equity, periods_per_year=periods_per_year
     )
-    destination = Path(output_dir)
-    destination.mkdir(parents=True, exist_ok=True)
-    if any(destination.iterdir()):
-        raise FileExistsError("evaluation output_dir must be empty")
     model_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
     report = {
         "evaluation_schema_version": 1,
@@ -70,7 +84,8 @@ def evaluate_sb3_model(
         "model_artifact": artifact.name,
         "model_sha256": model_sha,
         "environment": _environment_metadata(env),
-        "started_at_utc": datetime.now(timezone.utc).isoformat(),
+        "started_at_utc": started_at.isoformat(),
+        "finished_at_utc": datetime.now(timezone.utc).isoformat(),
         "steps": steps,
         "terminated": bool(terminated),
         "truncated": bool(truncated),
