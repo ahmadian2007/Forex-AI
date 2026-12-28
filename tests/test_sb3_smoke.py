@@ -100,6 +100,10 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     assert metadata["dataset_manifest"]["data_sha256"] == manifest["sha256"]
     assert metadata["dataset_manifest"]["partition"] == "train"
     assert metadata["dataset_manifest"]["parent_dataset_sha256"] == "a" * 64
+    assert metadata["environment"]["quote_row_count"] == len(frame)
+    assert metadata["environment"]["lookback"] == 10
+    assert metadata["device"] == "cpu"
+    assert "code_revision" in metadata
     import hashlib
     model_file = run_dir / "dqn_final.zip"
     replay_file = run_dir / "dqn_final_replay_buffer.pkl"
