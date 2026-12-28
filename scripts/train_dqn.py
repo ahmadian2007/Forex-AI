@@ -27,8 +27,12 @@ def main() -> None:
     data_manifest = verify_dataset_manifest(args.train_data, args.manifest)
     if data_manifest.get("extra_metadata", {}).get("partition") != "train":
         raise ValueError("DQN training accepts only a manifest-marked train partition")
-    if data_manifest.get("extra_metadata", {}).get("final_test_locked") is not False:
+    split_metadata = data_manifest.get("extra_metadata") or {}
+    if split_metadata.get("final_test_locked") is not False:
         raise ValueError("training partition manifest is missing the expected split metadata")
+    parent_sha = split_metadata.get("parent_dataset_sha256")
+    if not isinstance(parent_sha, str) or len(parent_sha) != 64:
+        raise ValueError("training partition manifest must identify its parent dataset checksum")
 
     instrument = config_data["data"]["instrument"]
     if data_manifest.get("instrument") != instrument:
