@@ -90,8 +90,13 @@ class AlwaysLongPolicy:
 def test_evaluator_reports_closed_trade_exposure_turnover_and_unbounded_pf(tmp_path):
     artifact = tmp_path / "policy.zip"
     artifact.write_bytes(b"long-policy")
+    timestamps = pd.date_range("2024-01-01", periods=80, freq="min", tz="UTC")
+    mid = 1.1 + np.arange(80) * 0.00001
+    rising_env = GymnasiumQuoteTradingEnv(pd.DataFrame({
+        "timestamp": timestamps, "bid": mid - 0.00005, "ask": mid + 0.00005,
+    }), lookback=10, random_start=False)
     report_path = evaluate_sb3_model(
-        AlwaysLongPolicy(), artifact, make_env(), tmp_path / "long-evaluation",
+        AlwaysLongPolicy(), artifact, rising_env, tmp_path / "long-evaluation",
         algorithm="DQN", partition="validation",
     )
     report = json.loads(report_path.read_text())
