@@ -26,7 +26,7 @@ The command creates `runs/mt5/<run-id>/` containing:
 - `tester.ini`: MT5 command-line tester configuration;
 - `expert_inputs.set`: EA inputs, including the matching run ID.
 
-Preparation is not execution. Copy the EA source into the terminal's `MQL5/Experts/ForexAI/` directory and compile it. Select the generated `.set` file in the Strategy Tester inputs (or set `InpRunId` and `InpLots` manually). Confirm the terminal has the intended broker/server, symbol history and real-tick coverage before running. The generated tester.ini uses MT5 model 3 (every tick based on real ticks). Verify the terminal's selected settings match the manifest.
+Preparation is not execution. Copy the EA source into the terminal's `MQL5/Experts/ForexAI/` directory and compile it. Copy `expert_inputs.set` into the terminal installation folder at `MQL5/Profiles/Tester/` and rename it to `<run-id>.set`; the generated `ExpertParameters` setting references that filename. Alternatively, set `InpRunId` and `InpLots` manually in the Strategy Tester. The set file uses native fixed-value syntax. Confirm the terminal has the intended broker/server, symbol history and real-tick coverage before running. The generated tester.ini explicitly uses MT5 model 4 (every tick based on real ticks), normal execution mode, no optimization, and no cloud agents. Verify the terminal's selected settings match the manifest.
 
 ## Collect and ingest
 
@@ -53,4 +53,4 @@ This initial telemetry does not yet include a complete deal ledger, partial-fill
 5. The same terminal, symbol, dates, tester model and EA inputs can reproduce the run structure; compare trade/deal output and equity path for deterministic consistency.
 6. Python unit tests and repository CI pass.
 
-The actual MT5 pass requires the user's Windows MT5 terminal, broker history and local execution environment. CI can validate preparation and ingestion but cannot compile MQL5 or prove terminal execution.
+The terminal configuration requires the EA compiled to `.ex5` under `MQL5/Experts/ForexAI/` and the input set file copied to `MQL5/Profiles/Tester/`. MT5 resolves `ExpertParameters` from this profile folder and writes reports under its installation directory. The actual MT5 pass requires the user's Windows MT5 terminal, broker history and local execution environment. CI can validate preparation and ingestion but cannot compile MQL5 or prove terminal execution.
