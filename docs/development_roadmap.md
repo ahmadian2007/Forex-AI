@@ -38,7 +38,7 @@
 - [x] Add an optional CPU DQN smoke-training workflow.
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
 - [x] Add an isolated QR-DQN (SB3-Contrib) training module and CLI with train-manifest gating, fresh-run protection, checkpoints, model hashing, and reproducibility metadata.
-- [ ] Run QR-DQN CPU smoke tests in CI and compare against DQN on identical chronological folds, seeds, costs and evaluation metrics.
+- [x] Run QR-DQN CPU smoke tests in CI (workflow passed); cross-algorithm chronological comparison remains pending.
 - [ ] Add PPO baseline after execution accounting and environment mechanics are strengthened.
 - [ ] Add causal temporal CNN/recurrent candidates only after sequence leakage, episode reset and hidden-state tests are in place.
 - [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
@@ -47,9 +47,9 @@
 - [ ] Chronological train/validation/locked-test protocol.
 - [ ] Walk-forward folds, purge/embargo, and cross-pair tests.
 - [ ] Cost and slippage stress tests.
-- [ ] Risk-adjusted and tail-risk metrics, calibration checks and ablations.
+- [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.\n- [ ] Calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
-- [ ] Common multi-model evaluation report and immutable model-artifact manifest.
+- [ ] Common multi-model evaluation runner/report and immutable model-artifact manifest.
 - [ ] Frozen model export plus Python/MQL5 feature/action parity tests before any MT5 inference use.
 
 ## Phase 5 — MT5 demo / paper trading
