@@ -60,3 +60,8 @@ The Gymnasium adapter exposes four discrete actions: hold, target long, target s
 ## Training and experiment artifacts
 
 An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic model/replay-buffer checkpoints, final model and replay-buffer persistence, and run metadata including package versions and the dataset-manifest checksum. The command-line trainer requires a verified manifest-marked train partition; it does not accept validation or locked-test partitions. Resume requires both the model checkpoint and matching replay buffer. This is a reproducibility scaffold, not a claim that the current simulator is yet adequate for credible strategy selection.
+
+
+## Data adapters and partition-aware evaluation
+
+Local CSV adapters are available for Dukascopy-node tick exports and HistData Generic ASCII ticks. They normalize to the common bid/ask quote schema while preserving source-specific timestamp semantics. Importers do not download data or infer data rights. The evaluation CLI accepts only validation or test partitions whose manifests share the same parent dataset checksum as the model's training partition; final-test use requires an explicit confirmation flag.
