@@ -44,6 +44,10 @@ def main() -> None:
     metadata = json.loads(Path(args.run_metadata).read_text(encoding="utf-8"))
     training_manifest = metadata.get("dataset_manifest") or {}
     extra = manifest.get("extra_metadata") or {}
+    model_file = Path(args.model)
+    actual_model_sha256 = hashlib.sha256(model_file.read_bytes()).hexdigest()
+    if metadata.get("model_sha256") != actual_model_sha256:
+        raise ValueError("model checkpoint checksum does not match training run metadata")
     if training_manifest.get("partition") != "train":
         raise ValueError("model metadata does not identify a train-only source partition")
     if extra.get("partition") != args.partition:
@@ -78,7 +82,6 @@ def main() -> None:
     model = DQN.load(args.model, env=env, device=str(config_data["agent"].get("device", "auto")))
     metrics = evaluate_policy(env, DeterministicDQNPolicy(model))
 
-    model_file = Path(args.model)
     output = Path(args.output)
     if output.exists():
         raise FileExistsError("refusing to overwrite evaluation results")
@@ -88,7 +91,7 @@ def main() -> None:
         "partition": args.partition,
         "instrument": instrument,
         "model_path": str(model_file),
-        "model_sha256": hashlib.sha256(model_file.read_bytes()).hexdigest(),
+        "model_sha256": actual_model_sha256,
         "evaluation_dataset_sha256": manifest["sha256"],
         "evaluation_manifest": str(args.manifest),
         "training_dataset_sha256": training_manifest["data_sha256"],
