@@ -18,6 +18,17 @@ from .features import build_quote_features
 from .quotes import validate_quotes
 
 
+OBSERVATION_SCHEMA_VERSION = 1
+OBSERVATION_FEATURE_ORDER = (
+    "trailing_log_returns[lookback]",
+    "trailing_spread_fraction[lookback]",
+    "position_state",
+    "unrealized_equity_fraction",
+    "realized_balance_return",
+    "episode_remaining_fraction",
+)
+
+
 @dataclass
 class _Position:
     side: str
