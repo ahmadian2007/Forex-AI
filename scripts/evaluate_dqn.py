@@ -78,6 +78,8 @@ def main() -> None:
             env_cfg.get("commission_quote_per_unit_per_side", 0.0)
         ),
         slippage_price=float(env_cfg.get("slippage_price", 0.0)),
+        random_start=False,
+        episode_length=None,
     )
     model = DQN.load(args.model, env=env, device=str(config_data["agent"].get("device", "auto")))
     metrics = evaluate_policy(env, DeterministicDQNPolicy(model))
