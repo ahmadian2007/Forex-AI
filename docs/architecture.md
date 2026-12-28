@@ -59,7 +59,7 @@ The Gymnasium adapter exposes four discrete actions: hold, target long, target s
 
 ## Training and experiment artifacts
 
-An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic model/replay-buffer checkpoints, final model and replay-buffer persistence, and run metadata including package versions and the dataset-manifest checksum. The command-line trainer requires a verified manifest-marked train partition; it does not accept validation or locked-test partitions. Resume requires both the model checkpoint and matching replay buffer. This is a reproducibility scaffold, not a claim that the current simulator is yet adequate for credible strategy selection.
+An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic model/replay-buffer checkpoints, final model and replay-buffer persistence, and run metadata including package versions and the dataset-manifest checksum. The command-line trainer requires a verified manifest-marked train partition; it does not accept validation or locked-test partitions. Resume requires the final model, matching replay buffer, and originating run metadata; hashes, dataset lineage, environment and DQN settings are verified before loading. This is a reproducibility scaffold, not a claim that the current simulator is yet adequate for credible strategy selection.
 
 
 ## Data adapters and partition-aware evaluation
