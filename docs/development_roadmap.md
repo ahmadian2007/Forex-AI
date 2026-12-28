@@ -17,6 +17,7 @@
 - [x] Add reusable chronological splits with purge gaps.
 - [x] Add an optional read-only MT5 connector for historical ticks/bars and account/symbol metadata, with mock-based tests.
 - [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
+- [ ] Prefer MT5 Strategy Tester as the historical execution engine after the automation/telemetry proof of concept passes; retain the Python simulator only for unit tests, fast diagnostics, or unsupported scenarios.
 
 ## Phase 2 — Causal features and execution
 - [x] Implement trailing-only quote features and future-mutation leakage tests.
@@ -47,6 +48,9 @@
 
 ## Phase 5 — MT5 demo / paper trading
 - [x] Isolated read-only MT5 terminal adapter with injectable API and mocked tests.
+- [x] Document MT5 Strategy Tester as the proposed historical execution engine and iterative Python/MQL5 RL bridge.
+- [ ] Build a minimal deterministic EA + automated Strategy Tester launch/report proof of concept.
+- [ ] Validate transition telemetry and reproducible result ingestion before training agents on tester output.
 - [ ] Add a broker-neutral interface and normalized symbol/account metadata model.
 - [ ] Add live quote polling/streaming with stale-data and disconnect detection.
 - [ ] Add an MT5 demo-only order adapter behind explicit opt-in and independent risk checks.
