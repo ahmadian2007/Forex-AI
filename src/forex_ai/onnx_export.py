@@ -176,7 +176,7 @@ def export_sb3_policy_onnx(
     np.savez_compressed(vectors_path, observations=vectors, expected_actions=np.asarray(expected_actions, dtype=np.int64))
     csv_vectors_path = destination / "parity_vectors.csv"
     with csv_vectors_path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream, lineterminator="\\n")
+        writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["expected_action"] + [f"observation_{index}" for index in range(vectors.shape[1])])
         for vector, action in zip(vectors, expected_actions):
             writer.writerow([action] + [format(float(value), ".9g") for value in vector])
