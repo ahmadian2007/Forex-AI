@@ -174,7 +174,11 @@ def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
         "symbol": cfg.symbol,
         "account": {"server": cfg.expected_server, "currency": cfg.currency,
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
-        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+        "symbol_spec": {
+            "name": cfg.symbol, "digits": 5, "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+        }, "terminal": {"build": 5500, "connected": True},
     }))
     folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     terminal = tmp_path / "terminal64.exe"
@@ -445,7 +449,11 @@ def test_run_terminal_refuses_launch_without_broker_profile_or_compiled_ea(tmp_p
         "symbol": cfg.symbol,
         "account": {"server": cfg.expected_server, "currency": cfg.currency,
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
-        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+        "symbol_spec": {
+            "name": cfg.symbol, "digits": 5, "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+        }, "terminal": {"build": 5500, "connected": True},
     }))
     profiled = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     with pytest.raises(MT5TesterError, match="compiled EA not found"):
