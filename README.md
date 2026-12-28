@@ -23,7 +23,7 @@ The `foundation` branch contains:
 - no-trade, buy-and-hold and seeded-random baselines;
 - net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption.
 
-The simulator is intentionally a research baseline, not a broker emulator. It does not yet model swap schedules, account-currency conversion, margin, liquidation, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
+The simulator is intentionally a research baseline, not a broker emulator. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, account-currency conversion, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
 ## Setup
 
