@@ -37,7 +37,8 @@
 - [x] Add a CLI that accepts only a manifest-marked training partition.
 - [x] Add an optional CPU DQN smoke-training workflow.
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
-- [ ] Add QR-DQN (SB3-Contrib) as the next controlled RL candidate; compare on identical folds, seeds, costs and evaluation metrics.
+- [x] Add an isolated QR-DQN (SB3-Contrib) training module and CLI with train-manifest gating, fresh-run protection, checkpoints, model hashing, and reproducibility metadata.
+- [ ] Run QR-DQN CPU smoke tests in CI and compare against DQN on identical chronological folds, seeds, costs and evaluation metrics.
 - [ ] Add PPO baseline after execution accounting and environment mechanics are strengthened.
 - [ ] Add causal temporal CNN/recurrent candidates only after sequence leakage, episode reset and hidden-state tests are in place.
 - [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
