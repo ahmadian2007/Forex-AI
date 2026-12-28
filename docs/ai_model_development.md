@@ -122,7 +122,10 @@ operator list, versions, hashes and parity-vector artifact.
 
 Install the optional exporter dependencies with
 `pip install -r requirements-onnx.txt`. This is not yet an MT5-approved model:
-the manifest deliberately marks MQL5 parity as `not_run`. The current MQL5
-baseline EA does not yet generate the Python observation vector; feature
-parity and target-terminal ONNX execution must be implemented and verified
-before any model inference is enabled in Strategy Tester.
+the export manifest deliberately marks MQL5 parity as `not_run` until a
+separate terminal result is verified. A non-trading MQL5 parity script now
+checks copied-file SHA-256 and exact ONNX actions for fixed validation vectors.
+It has not yet been compiled or run in the target terminal, and the current
+baseline EA does not generate the Python observation vector; live-tick feature
+parity and target-terminal Strategy Tester execution remain mandatory before
+model inference.
