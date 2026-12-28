@@ -26,25 +26,35 @@ The simulator is intentionally a research baseline, not a broker emulator. It do
 
 ## Setup
 
-Core data and test dependencies:
+Install the package and optional RL dependencies:
 
 ```bash
 python -m venv .venv
 # Activate the virtual environment for your operating system.
-pip install -r requirements.txt
+pip install -e ".[rl,test]"
 ```
 
-Optional RL dependencies:
+Create chronological partitions from a verified source dataset:
 
 ```bash
-pip install -r requirements-rl.txt
+python scripts/split_dataset.py --data data/processed/EURUSD.parquet --manifest data/processed/EURUSD.parquet.manifest.json --output-dir data/datasets/EURUSD --purge-bars 20
 ```
 
-Run tests:
+Train a DQN using only the manifest-marked training partition:
+
+```bash
+python scripts/train_dqn.py --train-data data/datasets/EURUSD/train.parquet --manifest data/datasets/EURUSD/train.parquet.manifest.json --output-dir experiments/EURUSD-dqn-001
+```
+
+Resume by supplying both the saved model and matching replay buffer with `--resume-checkpoint` and `--resume-replay-buffer`. Use a new output directory for the resumed run.
+
+Run core tests:
 
 ```bash
 PYTHONPATH=src pytest -q
 ```
+
+The example paths are placeholders. A provider adapter and a verified source dataset/manifest are required before these commands can be run on real market data.
 
 ## Initial technical direction
 
