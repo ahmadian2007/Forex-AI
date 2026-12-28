@@ -26,7 +26,9 @@ def main() -> None:
     parser.add_argument("--tester-profile-dir", help="terminal MQL5/Profiles/Tester folder; required with --launch")
     parser.add_argument("--timeout-seconds", type=float, default=3600)
     args = parser.parse_args()
-    if args.launch and not args.broker_profile:\n        parser.error("--launch requires a fresh --broker-profile captured from the connected demo terminal")\n    if args.launch and (not args.terminal or not args.tester_profile_dir):
+    if args.launch and not args.broker_profile:
+        parser.error("--launch requires a fresh --broker-profile captured from the connected demo terminal")
+    if args.launch and (not args.terminal or not args.tester_profile_dir):
         parser.error("--launch requires --terminal and --tester-profile-dir")
     if not args.launch and (args.terminal or args.tester_profile_dir):
         parser.error("--terminal and --tester-profile-dir require --launch")
