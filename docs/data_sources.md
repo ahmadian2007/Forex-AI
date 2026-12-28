@@ -6,8 +6,8 @@ Assessment date: 2026-12-28. This is a technical assessment, not legal advice. T
 
 | Source | Available detail | Timing / format | Access and caveats | Proposed role |
 |---|---|---|---|---|
-| Dukascopy via dukascopy-node | Tick-level bid, ask, and side volumes | Unix epoch milliseconds, UTC; CSV/JSON | Current downloader documentation lists v1.52.0 (MIT). The downloader is third-party and says it is not affiliated with Dukascopy. Dukascopy's official historical export documents a requester-pays S3 bucket. Review the specific data-use terms before using it commercially or redistributing it. | First technical adapter; candidate research source only after terms review. |
-| HistData Generic ASCII | Tick records with bid, ask, volume; also M1 data | Timestamp string in fixed EST (UTC-5) without daylight-saving adjustment | The provider disclaims warranty/certification. Confirm current file coverage; some mirrored pages show old update dates. Do not interpret the timestamp as America/New_York with DST. | Secondary cross-check / parser candidate, not primary until freshness is verified. |
+| Dukascopy via dukascopy-node | Tick-level bid, ask, and side volumes | Unix epoch milliseconds, UTC; CSV/JSON | Current downloader documentation lists v1.52.0 (MIT). The downloader is third-party and says it is not affiliated with Dukascopy. Dukascopy's official historical export documents a requester-pays S3 bucket. Review the specific data-use terms before using it commercially or redistributing it. | Local CSV importer implemented; candidate research source only after terms review. |
+| HistData Generic ASCII | Tick records with bid, ask, volume; also M1 data | Timestamp string in fixed EST (UTC-5) without daylight-saving adjustment | The provider disclaims warranty/certification. Confirm current file coverage; some mirrored pages show old update dates. Do not interpret the timestamp as America/New_York with DST. | Local parser implemented; secondary cross-check only after freshness and usage terms are verified. |
 | OANDA v20 | Historical pricing from 2005; bid/ask candle components and live pricing endpoints | UTC timestamps; candle granularity | Requires an eligible v20 account and API token. Historical candles and account-specific live pricing may differ. Access and terms depend on OANDA division and account eligibility. | Useful later for broker-aligned validation and practice-account integration if eligible. |
 | MetaTrader 5 Python API | Broker-terminal historical ticks with bid, ask, last, flags; also bars | Python datetime inputs should be UTC; NumPy structured arrays returned | Requires a running MT5 terminal and broker-provided symbol history. Data quality and coverage are broker-specific. | Strong candidate for broker-specific cross-check and later integration if a suitable broker account is selected. |
 
@@ -21,12 +21,12 @@ Assessment date: 2026-12-28. This is a technical assessment, not legal advice. T
 
 ## Implemented import contract
 
-The Dukascopy-node adapter expects CSV columns:
+Both the Dukascopy-node and HistData Generic ASCII local CSV adapters are implemented. The Dukascopy-node adapter expects CSV columns:
 - timestamp: integer Unix epoch milliseconds;
 - bidPrice and askPrice;
 - optional bidVolume and askVolume.
 
-It converts timestamps to UTC and prices to canonical bid/ask columns. It does not sort, fill gaps, infer missing quotes, or repair crossed markets. Invalid order or prices are rejected by the common validator. The conversion writes a Parquet file and SHA-256 provenance manifest.
+It converts epoch-millisecond timestamps to UTC and prices to canonical bid/ask columns. It does not sort, fill gaps, infer missing quotes, or repair crossed markets. Invalid order or prices are rejected by the common validator. The conversion writes a Parquet file and SHA-256 provenance manifest. The HistData adapter parses Generic ASCII tick records and applies the provider's fixed UTC-5 offset year-round (not daylight-saving-aware New York time).
 
 ## References
 
