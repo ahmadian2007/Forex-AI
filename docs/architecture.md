@@ -55,3 +55,8 @@ The simulator is deliberately limited: it does not yet model account-currency co
 ## Baselines and evaluation
 
 The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
+
+
+## Training and experiment artifacts
+
+An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic model/replay-buffer checkpoints, final model and replay-buffer persistence, and run metadata including package versions and the dataset-manifest checksum. The command-line trainer requires a verified manifest-marked train partition; it does not accept validation or locked-test partitions. Resume requires both the model checkpoint and matching replay buffer. This is a reproducibility scaffold, not a claim that the current simulator is yet adequate for credible strategy selection.
