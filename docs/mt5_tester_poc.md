@@ -28,6 +28,18 @@ The command creates `runs/mt5/<run-id>/` containing:
 
 Preparation is not execution. Copy the EA source into the terminal's `MQL5/Experts/ForexAI/` directory and compile it. The EA refuses to initialize outside Strategy Tester. To launch from the CLI, supply `--launch`, `--terminal` (the terminal executable), and `--tester-profile-dir` (the terminal's `MQL5/Profiles/Tester` directory). The runner copies the run-specific `.set` file there without overwriting an existing file, launches the terminal, waits for it to exit, and records input-install, launch, exit or timeout events. Alternatively, copy `expert_inputs.set` into that profile directory as `<run-id>.set` and launch `tester.ini` manually. The set file uses native fixed-value syntax. Confirm the terminal has the intended broker/server, symbol history and real-tick coverage before running. The run manifest records the source revision and EA source hash when available. The generated tester.ini explicitly uses MT5 model 4 (every tick based on real ticks), normal execution mode, no optimization, and no cloud agents. Verify the terminal's selected settings match the manifest.
 
+## Broker-specific first-run profile: `Eurusd@`
+
+The initial broker symbol supplied for this setup is exactly `Eurusd@`. Preserve this spelling and suffix in the tester configuration; do not normalize it to `EURUSD` or `EURUSD@`. Before preparing or launching the pass, confirm that `Eurusd@` appears exactly in the connected broker's Market Watch and that the terminal has the intended broker/server selected.
+
+Example preparation command (dates and account settings are illustrative and must be replaced with the approved test window and the broker/account settings you intend to reproduce):
+
+```powershell
+python scripts/prepare_mt5_tester.py --run-id eurusd-at-baseline-001 --symbol "Eurusd@" --timeframe M1 --start 2024-01-01 --end 2024-02-01 --deposit 10000 --currency USD --leverage 1:100 --lots 0.01
+```
+
+This command only prepares artifacts; it does not start MT5. The first pass should use one local tester agent, no optimization, no cloud agents, and the real-tick model when the broker has adequate real-tick history. Verify the broker's account currency, leverage, symbol contract/tick/volume specifications, commission, swap and historical coverage before interpreting results. The example's deposit, leverage, dates and lot size are not assertions about the user's account.
+
 ## Collect and ingest
 
 The EA writes `ForexAI/<run-id>_transitions.tsv` in the tester agent's MQL5/Files directory. Tester agents may use separate data folders; locate the artifact in the agent that executed the pass. Copy it into an accessible location, then run:
