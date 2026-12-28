@@ -27,7 +27,7 @@ class GymnasiumQuoteTradingEnv(gym.Env):
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
-        return self.simulator.reset()
+        return self.simulator.reset(seed=seed)
 
     def step(self, action):
         return self.simulator.step(int(action))
