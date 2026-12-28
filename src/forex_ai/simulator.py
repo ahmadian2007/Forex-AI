@@ -63,6 +63,13 @@ class QuoteTradingSimulator:
             raise ValueError("quotes must contain more rows than lookback")
 
         self._quotes = quotes.reset_index(drop=True).copy()
+        self._availability_col = "available_at" if "available_at" in self._quotes.columns else "timestamp"
+        availability = pd.to_datetime(self._quotes[self._availability_col], errors="raise")
+        if availability.dt.tz is None or str(availability.dt.tz) != "UTC":
+            raise ValueError(f"{self._availability_col} must be timezone-aware UTC")
+        if not availability.is_monotonic_increasing:
+            raise ValueError(f"{self._availability_col} must be sorted in ascending order")
+        self._availability = availability
         self._features = build_quote_features(
             self._quotes, volatility_window=min(lookback, 20), mean_window=min(lookback, 20)
         )
@@ -152,6 +159,7 @@ class QuoteTradingSimulator:
         row = self._quotes.iloc[self.index]
         return {
             "timestamp": row["timestamp"],
+            "available_at": self._availability.iloc[self.index],
             "cash": float(self.cash),
             "equity": float(self._equity(row)),
             "position": None if self.position is None else self.position.side,
@@ -170,12 +178,12 @@ class QuoteTradingSimulator:
 
         previous_row = self._quotes.iloc[self.index]
         previous_equity = self._equity(previous_row)
-        decision_time = pd.Timestamp(previous_row["timestamp"])
+        decision_time = pd.Timestamp(self._availability.iloc[self.index])
         next_index = self.index + 1
         fill_row = self._quotes.iloc[next_index]
-        fill_time = pd.Timestamp(fill_row["timestamp"])
+        fill_time = pd.Timestamp(self._availability.iloc[next_index])
         if fill_time <= decision_time:
-            raise ValueError("next quote timestamp must be strictly after decision time")
+            raise ValueError("next quote availability must be strictly after decision time")
 
         events = []
         target = {0: None, 1: "long", 2: "short", 3: "flat"}[action]
