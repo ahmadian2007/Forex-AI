@@ -50,3 +50,8 @@ The current branch now includes:
 - a single-instrument, fixed-size quote trading simulator with actions hold/long/short/flat.
 
 The simulator is deliberately limited: it does not yet model account-currency conversion, swap schedules, margin, liquidation, partial fills, market impact, or broker-specific order constraints. Its outputs are research diagnostics only. The optional Gymnasium adapter and RL agents follow after the simulator's accounting and temporal behavior are independently tested.
+
+
+## Baselines and evaluation
+
+The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
