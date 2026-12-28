@@ -22,7 +22,8 @@
 - [x] Add a fixed-size single-position simulator with mark-to-market equity and quote-side close logic.
 - [x] Test decision-to-fill timing and availability-time ordering.
 - [ ] Add swap schedules, account-currency conversion, margin, leverage, liquidation, gaps and broker constraints.
-- [ ] Add pip-value, risk-based sizing, and broader account-equity tests.
+- [x] Add standalone pip-value conversion and conservative risk-based position-sizing primitives with round-down, minimum/maximum unit, and risk-budget tests.
+- [ ] Integrate risk-based sizing only after stop-distance, stop execution, gaps, and account-currency conversion are modeled end-to-end; current DQN remains fixed-unit.
 
 ## Phase 3 — Environment and baselines
 - [x] Implement a Gymnasium adapter with a strict trailing observation boundary.
