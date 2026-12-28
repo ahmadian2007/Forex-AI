@@ -17,7 +17,7 @@ This increment introduces a deterministic MQL5 Expert Advisor and Python run-art
 Install the project and dependencies, then run:
 
 ```powershell
-python scripts/prepare_mt5_tester.py --run-id poc-eurusd-001 --symbol EURUSD --timeframe M1 --start 2024-01-01 --end 2024-02-01 --deposit 10000 --currency USD --leverage 1:100
+python scripts/prepare_mt5_tester.py --run-id eurusd-at-baseline-001 --symbol "EURUSD@" --timeframe M1 --start 2024-01-01 --end 2024-02-01 --deposit 10000 --currency USD --leverage 1:100 --lots 0.01
 ```
 
 The command creates `runs/mt5/<run-id>/` containing:
@@ -28,24 +28,22 @@ The command creates `runs/mt5/<run-id>/` containing:
 
 Preparation is not execution. Copy the EA source into the terminal's `MQL5/Experts/ForexAI/` directory and compile it. The EA refuses to initialize outside Strategy Tester. To launch from the CLI, supply `--launch`, `--terminal` (the terminal executable), and `--tester-profile-dir` (the terminal's `MQL5/Profiles/Tester` directory). The runner copies the run-specific `.set` file there without overwriting an existing file, launches the terminal, waits for it to exit, and records input-install, launch, exit or timeout events. Alternatively, copy `expert_inputs.set` into that profile directory as `<run-id>.set` and launch `tester.ini` manually. The set file uses native fixed-value syntax. Confirm the terminal has the intended broker/server, symbol history and real-tick coverage before running. The run manifest records the source revision and EA source hash when available. The generated tester.ini explicitly uses MT5 model 4 (every tick based on real ticks), normal execution mode, no optimization, and no cloud agents. Verify the terminal's selected settings match the manifest.
 
-## Broker-specific first-run profile: `EURUSD@`
+## Broker-specific first-run profile
 
-The initial broker symbol supplied for this setup is exactly `EURUSD@`. Preserve this spelling and suffix in the tester configuration; do not normalize it to `EURUSD` or `EURUSD@`. Before preparing or launching the pass, confirm that `EURUSD@` appears exactly in the connected broker's Market Watch and that the terminal has the intended broker/server selected.
+- Broker: **WMMARKETS**
+- MT5 server: **`WMMarkets-Demo`**
+- Exact symbol: **`EURUSD@`**
 
-Example preparation command (dates and account settings are illustrative and must be replaced with the approved test window and the broker/account settings you intend to reproduce):
+Preserve the symbol spelling, case and suffix exactly; do not normalize it to `EURUSD`. Before preparing or launching the pass, confirm that `EURUSD@` appears exactly in Market Watch and that the terminal is logged in to the `WMMarkets-Demo` server. Do not provide account passwords or other credentials.
 
-```powershell
-python scripts/prepare_mt5_tester.py --run-id eurusd-at-baseline-001 --symbol "EURUSD@" --timeframe M1 --start 2024-01-01 --end 2024-02-01 --deposit 10000 --currency USD --leverage 1:100 --lots 0.01
-```
-
-This command only prepares artifacts; it does not start MT5. The first pass should use one local tester agent, no optimization, no cloud agents, and the real-tick model when the broker has adequate real-tick history. Verify the broker's account currency, leverage, symbol contract/tick/volume specifications, commission, swap and historical coverage before interpreting results. The example's deposit, leverage, dates and lot size are not assertions about the user's account.
+The example command above is illustrative only. Replace dates and account settings with the approved test window and values read from the logged-in terminal. The deposit, currency, leverage and lot size shown are not assertions about the user's account. Verify account currency, leverage, contract size, tick size/value, volume min/max/step, commission, swap and historical coverage from the terminal before interpreting results. The first pass should use one local tester agent, no optimization, no cloud agents, and the real-tick model when the broker has adequate real-tick history.
 
 ## Collect and ingest
 
 The EA writes `ForexAI/<run-id>_transitions.tsv` in the tester agent's MQL5/Files directory. Tester agents may use separate data folders; locate the artifact in the agent that executed the pass. Copy it into an accessible location, then run:
 
 ```powershell
-python scripts/ingest_mt5_transitions.py --run-dir runs/mt5/poc-eurusd-001 --transitions C:\\path\\to\\poc-eurusd-001_transitions.tsv
+python scripts/ingest_mt5_transitions.py --run-dir runs/mt5/eurusd-at-baseline-001 --transitions C:\\path\\to\\eurusd-at-baseline-001_transitions.tsv
 ```
 
 Ingestion rejects mismatched run IDs, wrong schema, non-sequential steps, backwards event timestamps, invalid quotes/actions, non-finite values and empty files. On success it copies the TSV into the run directory and writes `ingestion_summary.json`, updates the manifest with the artifact hash, and appends an event to `events.jsonl`.
