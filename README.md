@@ -22,19 +22,28 @@ The `foundation` branch contains:
 - a fixed-size single-position quote simulator and Gymnasium adapter;
 - no-trade, buy-and-hold and seeded-random baselines;
 - net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption;
-- standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent.
+- standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent;
+- an optional, read-only MT5 terminal adapter for account/symbol inspection and UTC historical tick/bar retrieval, with mocked tests and no order-submission capability.
 
 The simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
 ## Setup
 
-Install the package and optional RL dependencies:
+Install the package and optional dependencies:
 
 ```bash
 python -m venv .venv
 # Activate the virtual environment for your operating system.
 pip install -e ".[rl,test]"
 ```
+
+On Windows, install the optional MT5 integration extra:
+
+```bash
+pip install -e ".[mt5,test]"
+```
+
+The MetaTrader 5 desktop terminal must be installed and running on the same Windows machine, and the operator should log in to the intended account through the terminal. The connector does not store credentials or submit orders. See [the MT5 integration guide](docs/mt5_integration.md).
 
 Import a local tick-data export (the license note must reflect the actual terms you have checked):
 
@@ -92,7 +101,7 @@ Do not commit raw market-data dumps, credentials, broker tokens, or large traine
 4. Baseline agents and reproducible training pipelines.
 5. Risk-aware optimization and ablation studies.
 6. Chronological walk-forward and cross-market validation.
-7. Paper trading with monitoring.
+7. MT5 read-only data integration and demo-account paper execution.
 8. Carefully controlled live integration, only after validation and approval.
 
 No strategy is represented as profitable or production-ready. Backtest results are research evidence, not guarantees of future returns.
