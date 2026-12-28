@@ -206,6 +206,8 @@ def export_sb3_policy_onnx(
         "onnx_opset": int(opset_version), "onnx_graph_operators": graph_ops,
         "input": {"name": input_name, "dtype": "float32", "shape": [1, int(vectors.shape[1])]},
         "output": {"name": output_name, "dtype": "int64", "shape": [1]},
+        "input_name": input_name, "output_name": output_name,
+        "input_shape": [1, int(vectors.shape[1])], "output_shape": [1],
         "observation_schema_version": OBSERVATION_SCHEMA_VERSION,
         "observation_feature_order": list(OBSERVATION_FEATURE_ORDER),
         "action_mapping": {str(key): value for key, value in ACTION_MAPPING.items()},
