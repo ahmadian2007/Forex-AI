@@ -257,7 +257,7 @@ def prepare_tester_run(
     (run_dir / "tester.ini").write_text("\n".join(ini), encoding="utf-8")
     (run_dir / "expert_inputs.set").write_text(
         f"InpRunId={config.run_id}\n"
-        f"InpExpectedSymbol={config.symbol}\\n",
+        f"InpExpectedSymbol={config.symbol}\n",
         f"InpLots={config.lots:.8f}\n"
         f"InpMagic={config.magic}\n"
         f"InpExpectedServer={config.expected_server}\n"
