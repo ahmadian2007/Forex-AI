@@ -73,3 +73,20 @@ def test_invalid_action_is_rejected():
     env = QuoteTradingSimulator(tape(), lookback=5)
     with pytest.raises(ValueError):
         env.step(9)
+
+
+def test_simulator_uses_availability_time_for_decisions_and_fills():
+    quotes = tape()
+    quotes["available_at"] = quotes["timestamp"] + pd.Timedelta(milliseconds=100)
+    env = QuoteTradingSimulator(quotes, lookback=5)
+    _, _, _, _, info = env.step(1)
+    assert info["decision_time"] == quotes.available_at.iloc[5]
+    assert info["fill_time"] == quotes.available_at.iloc[6]
+
+
+def test_simulator_rejects_out_of_order_availability_times():
+    quotes = tape()
+    quotes["available_at"] = quotes["timestamp"]
+    quotes.loc[10, "available_at"] = quotes.loc[0, "available_at"] - pd.Timedelta(seconds=1)
+    with pytest.raises(ValueError, match="sorted"):
+        QuoteTradingSimulator(quotes, lookback=5)
