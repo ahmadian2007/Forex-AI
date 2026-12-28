@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -40,28 +41,89 @@ def load_quotes(path: str | Path) -> pd.DataFrame:
     return frame
 
 
-def quote_diagnostics(frame: pd.DataFrame) -> dict[str, Any]:
-    """Return descriptive quality diagnostics; never mutate the supplied frame."""
+def quote_diagnostics(
+    frame: pd.DataFrame,
+    *,
+    gap_threshold_seconds: float | None = None,
+    availability_lag_threshold_seconds: float | None = None,
+) -> dict[str, Any]:
+    """Return descriptive gap, spread, session and availability diagnostics.
+
+    Thresholds are explicit caller assumptions; no rows are silently removed,
+    repaired, forward-filled, or classified as stale without an availability
+    timestamp and a supplied lag threshold.
+    """
     validate_quotes(frame)
+    for name, value in (
+        ("gap_threshold_seconds", gap_threshold_seconds),
+        ("availability_lag_threshold_seconds", availability_lag_threshold_seconds),
+    ):
+        if value is not None and (not math.isfinite(float(value)) or float(value) <= 0):
+            raise ValueError(f"{name} must be finite and positive when supplied")
+    if availability_lag_threshold_seconds is not None and "available_at" not in frame.columns:
+        raise ValueError("availability_lag_threshold_seconds requires an available_at column")
+
     timestamps = pd.to_datetime(frame["timestamp"], errors="raise")
     spreads = frame["ask"].astype(float) - frame["bid"].astype(float)
     deltas = timestamps.diff().dropna().dt.total_seconds()
-    report = {
+    same_quote = (
+        frame["bid"].astype(float).eq(frame["bid"].astype(float).shift())
+        & frame["ask"].astype(float).eq(frame["ask"].astype(float).shift())
+    )
+    report: dict[str, Any] = {
         "row_count": int(len(frame)),
         "start_utc": timestamps.iloc[0].isoformat() if len(frame) else None,
         "end_utc": timestamps.iloc[-1].isoformat() if len(frame) else None,
         "duplicate_timestamp_rows": int(timestamps.duplicated(keep="first").sum()),
         "nonpositive_time_delta_rows": int((deltas <= 0).sum()),
+        "timestamp_delta_min_seconds": float(deltas.min()) if len(deltas) else None,
+        "timestamp_delta_median_seconds": float(deltas.median()) if len(deltas) else None,
+        "timestamp_delta_p95_seconds": float(deltas.quantile(0.95)) if len(deltas) else None,
+        "timestamp_delta_max_seconds": float(deltas.max()) if len(deltas) else None,
         "spread_min": float(spreads.min()) if len(spreads) else None,
         "spread_median": float(spreads.median()) if len(spreads) else None,
+        "spread_p95": float(spreads.quantile(0.95)) if len(spreads) else None,
         "spread_max": float(spreads.max()) if len(spreads) else None,
+        "zero_spread_rows": int((spreads == 0).sum()),
+        "same_quote_as_previous_rows": int(same_quote.sum()),
+        "weekend_timestamp_rows": int((timestamps.dt.dayofweek >= 5).sum()),
+        "utc_hour_counts": {
+            str(int(hour)): int(count)
+            for hour, count in timestamps.dt.hour.value_counts().sort_index().items()
+        },
+        "utc_weekday_counts": {
+            str(int(day)): int(count)
+            for day, count in timestamps.dt.dayofweek.value_counts().sort_index().items()
+        },
+        "gap_threshold_seconds": float(gap_threshold_seconds) if gap_threshold_seconds is not None else None,
+        "timestamp_gap_rows_above_threshold": (
+            int((deltas > gap_threshold_seconds).sum()) if gap_threshold_seconds is not None else None
+        ),
+        "timestamp_gap_seconds_above_threshold": (
+            float(deltas[deltas > gap_threshold_seconds].sum())
+            if gap_threshold_seconds is not None else None
+        ),
+        "availability_lag_threshold_seconds": (
+            float(availability_lag_threshold_seconds)
+            if availability_lag_threshold_seconds is not None else None
+        ),
     }
     if "available_at" in frame.columns:
         availability = pd.to_datetime(frame["available_at"], errors="raise")
+        lag = (availability - timestamps).dt.total_seconds()
         report.update({
             "available_at_start_utc": availability.iloc[0].isoformat() if len(availability) else None,
             "available_at_end_utc": availability.iloc[-1].isoformat() if len(availability) else None,
             "duplicate_availability_rows": int(availability.duplicated(keep="first").sum()),
+            "availability_lag_min_seconds": float(lag.min()) if len(lag) else None,
+            "availability_lag_median_seconds": float(lag.median()) if len(lag) else None,
+            "availability_lag_p95_seconds": float(lag.quantile(0.95)) if len(lag) else None,
+            "availability_lag_max_seconds": float(lag.max()) if len(lag) else None,
+            "availability_lag_negative_rows": int((lag < 0).sum()),
+            "availability_lag_rows_above_threshold": (
+                int((lag > availability_lag_threshold_seconds).sum())
+                if availability_lag_threshold_seconds is not None else None
+            ),
         })
     return report
 
@@ -88,6 +150,8 @@ def write_parquet_dataset(
     source_reference: str,
     license_notes: str,
     extra_metadata: dict[str, Any] | None = None,
+    gap_threshold_seconds: float | None = None,
+    availability_lag_threshold_seconds: float | None = None,
     overwrite: bool = False,
 ) -> Path:
     """Write a validated Parquet file and adjacent provenance manifest.
@@ -129,7 +193,15 @@ def write_parquet_dataset(
         "end_utc": timestamps.iloc[-1].isoformat() if len(frame) else None,
         "availability_start_utc": availability.iloc[0].isoformat() if availability is not None and len(frame) else None,
         "availability_end_utc": availability.iloc[-1].isoformat() if availability is not None and len(frame) else None,
-        "diagnostics": quote_diagnostics(frame),
+        "diagnostics": quote_diagnostics(
+            frame,
+            gap_threshold_seconds=gap_threshold_seconds,
+            availability_lag_threshold_seconds=availability_lag_threshold_seconds,
+        ),
+        "diagnostic_thresholds": {
+            "gap_threshold_seconds": gap_threshold_seconds,
+            "availability_lag_threshold_seconds": availability_lag_threshold_seconds,
+        },
         "extra_metadata": extra_metadata or {},
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")

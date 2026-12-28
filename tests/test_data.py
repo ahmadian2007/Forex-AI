@@ -161,3 +161,54 @@ def test_partitioning_uses_availability_time_and_keeps_tied_events_together(tmp_
     counts = [int((part["available_at"] == tied_time).sum()) for part in parts]
     assert counts.count(6) == 1
     assert sum(counts) == 6
+
+
+def test_quote_diagnostics_report_gaps_sessions_spreads_and_availability_lag(tmp_path):
+    timestamps = pd.to_datetime([
+        "2024-01-05T23:59:00Z",
+        "2024-01-06T00:00:00Z",
+        "2024-01-06T00:10:00Z",
+        "2024-01-06T00:11:00Z",
+    ])
+    frame = pd.DataFrame({
+        "timestamp": timestamps,
+        "available_at": timestamps + pd.to_timedelta([1, 2, 8, 1], unit="s"),
+        "bid": [1.1, 1.1, 1.1001, 1.1002],
+        "ask": [1.1002, 1.1002, 1.1003, 1.1004],
+    })
+    report = quote_diagnostics(
+        frame, gap_threshold_seconds=120, availability_lag_threshold_seconds=5,
+    )
+    assert report["timestamp_gap_rows_above_threshold"] == 1
+    assert report["timestamp_gap_seconds_above_threshold"] == pytest.approx(600)
+    assert report["availability_lag_rows_above_threshold"] == 1
+    assert report["availability_lag_p95_seconds"] == pytest.approx(7.1, abs=0.2)
+    assert report["weekend_timestamp_rows"] == 3
+    assert report["same_quote_as_previous_rows"] == 1
+    assert report["utc_hour_counts"] == {"0": 3, "23": 1}
+
+
+def test_quote_diagnostics_thresholds_are_explicit_and_validated():
+    with pytest.raises(ValueError, match="finite and positive"):
+        quote_diagnostics(sample_quotes(), gap_threshold_seconds=0)
+    with pytest.raises(ValueError, match="requires an available_at"):
+        quote_diagnostics(sample_quotes(), availability_lag_threshold_seconds=5)
+
+
+def test_parquet_manifest_persists_diagnostic_thresholds(tmp_path):
+    timestamps = pd.date_range("2024-01-01", periods=3, freq="min", tz="UTC")
+    frame = pd.DataFrame({
+        "timestamp": timestamps,
+        "available_at": timestamps + pd.to_timedelta([1, 2, 9], unit="s"),
+        "bid": [1.1, 1.1001, 1.1002],
+        "ask": [1.1002, 1.1003, 1.1004],
+    })
+    manifest_path = write_parquet_dataset(
+        frame, tmp_path / "diagnostics.parquet", provider="fixture",
+        instrument="EURUSD", source_reference="synthetic",
+        license_notes="Synthetic test data",
+        gap_threshold_seconds=30, availability_lag_threshold_seconds=5,
+    )
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["diagnostic_thresholds"]["gap_threshold_seconds"] == 30
+    assert manifest["diagnostics"]["availability_lag_rows_above_threshold"] == 1

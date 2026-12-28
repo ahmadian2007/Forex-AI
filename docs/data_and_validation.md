@@ -77,3 +77,21 @@ The dataset splitter uses unique availability timestamps as the partition unit w
 The forex_ai.risk module provides a pure calculation for pip value in account currency and position units from account equity, risk fraction, stop distance, and quote-to-account conversion. It rounds units down to the broker's unit step and returns zero rather than rounding up beyond the minimum trade size. An optional maximum size can cap exposure.
 
 This utility is **not yet connected to the simulator or DQN**. It excludes commissions, spread, slippage, conversion spread, gaps, stop execution uncertainty, financing, margin, and broker-specific contract rules. A stop-distance estimate is not a guaranteed maximum loss. Do not treat this helper as production risk control until those mechanics are implemented and tested end-to-end.
+
+
+## Quote quality diagnostics
+
+The provider-independent quote diagnostics report timestamp inter-arrival
+distributions, duplicate event times, zero spreads, repeated consecutive bid/ask
+pairs, spread quantiles, UTC hour/weekday/session counts, weekend observations,
+and (when available_at exists) event-to-availability lag distributions and
+negative-lag counts. They do not repair or remove records.
+
+Call quote_diagnostics with an explicit gap_threshold_seconds to count long
+inter-arrival gaps, and availability_lag_threshold_seconds to count historical
+availability lags above a chosen threshold. The latter requires an available_at
+column. These thresholds are assumptions recorded in the Parquet provenance
+manifest when passed to write_parquet_dataset; they are not inferred from the
+instrument or provider. Historical availability lag is not the same as a live
+feed heartbeat, so real-time feed staleness still requires a separate live
+monitor.

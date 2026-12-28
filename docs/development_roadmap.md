@@ -13,7 +13,7 @@
 - [x] Add CSV/Parquet quote loading without silent sorting or repair.
 - [x] Add quote quality diagnostics and checksum/provenance manifests.
 - [ ] Implement provider-specific ingestion adapters and symbol metadata.
-- [ ] Expand gap, stale-quote, session, and source-specific quality diagnostics.
+- [x] Expand generic gap, historical availability-lag, spread, repeated-quote and UTC session diagnostics with explicit thresholds recorded in dataset manifests; provider-specific and live-feed staleness diagnostics remain pending.
 - [x] Add reusable chronological splits with purge gaps.
 - [x] Add an optional read-only MT5 connector for historical ticks/bars and account/symbol metadata, with mock-based tests.
 - [x] Add a sanitized read-only MT5 broker/account/symbol profile capture CLI with exact-symbol preservation and no account-login/client-name fields.
