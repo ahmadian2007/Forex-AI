@@ -179,6 +179,7 @@ def run_sb3_walk_forward(
                 },
             )
             fold_manifest_sha = _sha256(fold_manifest_path)
+            fold_manifest = json.loads(fold_manifest_path.read_text(encoding="utf-8"))
             for algorithm, pipeline in pipelines.items():
                 run_dir = destination / "runs" / algorithm.lower() / fold_seed_id
                 run_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -203,8 +204,17 @@ def run_sb3_walk_forward(
                 metadata_bytes = metadata_path.read_bytes()
                 metadata = json.loads(metadata_bytes)
                 model_sha = _sha256(model_path)
+                training_lineage = metadata.get("dataset_manifest") or {}
                 if metadata.get("algorithm") != algorithm or metadata.get("model_sha256") != model_sha:
                     raise RuntimeError(f"{algorithm} model metadata failed algorithm/hash verification")
+                if (
+                    training_lineage.get("partition") != "train"
+                    or training_lineage.get("data_sha256") != fold_manifest.get("sha256")
+                    or training_lineage.get("parent_dataset_sha256") != parent_sha
+                ):
+                    raise RuntimeError(f"{algorithm} training metadata does not match the current fold dataset")
+                if (metadata.get("config") or {}).get("seed") != seed:
+                    raise RuntimeError(f"{algorithm} training metadata does not match the requested seed")
 
                 validation_env = _make_env(fold.validation.reset_index(drop=True), environment, seed, training=False)
                 try:
@@ -230,7 +240,7 @@ def run_sb3_walk_forward(
                     "fold": fold.fold,
                     "seed": seed,
                     "parent_dataset_sha256": parent_sha,
-                    "fold_train_dataset_sha256": json.loads(fold_manifest_path.read_text())["sha256"],
+                    "fold_train_dataset_sha256": fold_manifest["sha256"],
                     "fold_train_manifest_sha256": fold_manifest_sha,
                     "model_file": model_path.name,
                     "model_sha256": model_sha,

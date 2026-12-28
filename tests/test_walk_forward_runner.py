@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pandas as pd
+from pathlib import Path
 import pytest
 
 from forex_ai.data import write_parquet_dataset
@@ -28,9 +29,16 @@ def make_pipeline(algorithm):
         output_dir.mkdir(parents=True, exist_ok=True)
         model = output_dir / "frozen_model.zip"
         model.write_bytes(f"{algorithm}-{config}".encode())
+        fold_manifest = json.loads(Path(dataset_manifest_path).read_text())
         metadata = {
             "algorithm": algorithm,
             "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
+            "config": {"seed": config.seed},
+            "dataset_manifest": {
+                "partition": "train",
+                "data_sha256": fold_manifest["sha256"],
+                "parent_dataset_sha256": fold_manifest["extra_metadata"]["parent_dataset_sha256"],
+            },
         }
         (output_dir / "run_metadata.json").write_text(json.dumps(metadata))
         return model

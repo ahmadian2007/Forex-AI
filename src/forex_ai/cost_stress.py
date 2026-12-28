@@ -64,7 +64,7 @@ def evaluate_sb3_cost_stress(
 
     for scenario in scenarios:
         name = str(scenario.get("name", "")).strip()
-        if not name or name in seen_names or any(char in name for char in "/\\"):
+        if not name or name in {".", ".."} or name in seen_names or any(char in name for char in "/\\"):
             raise ValueError("scenario names must be unique, non-empty safe path names")
         seen_names.add(name)
         multipliers = {}

@@ -68,6 +68,7 @@ def _environment_metadata(env: Any) -> dict:
     simulator = getattr(env, "simulator", env)
     quotes = getattr(simulator, "_quotes", None)
     availability = getattr(simulator, "_availability", None)
+    spread = None if quotes is None or len(quotes) == 0 else (quotes["ask"].astype(float) - quotes["bid"].astype(float))
     return {
         "initial_balance": getattr(simulator, "initial_balance", None),
         "units": getattr(simulator, "units", None),
@@ -93,6 +94,9 @@ def _environment_metadata(env: Any) -> dict:
             "episode_remaining_fraction",
         ],
         "quote_row_count": None if quotes is None else int(len(quotes)),
+        "spread_min_price": None if spread is None else float(spread.min()),
+        "spread_median_price": None if spread is None else float(spread.median()),
+        "spread_max_price": None if spread is None else float(spread.max()),
         "quote_start_utc": (
             None if quotes is None or len(quotes) == 0
             else pd.Timestamp(quotes["timestamp"].iloc[0]).isoformat()

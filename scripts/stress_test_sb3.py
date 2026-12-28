@@ -54,7 +54,10 @@ def main() -> None:
     train_manifest = metadata.get("dataset_manifest") or {}
     if train_manifest.get("partition") != "train":
         raise ValueError("model metadata must identify a train-only source partition")
-    if train_manifest.get("parent_dataset_sha256") != extra.get("parent_dataset_sha256"):
+    parent_sha = train_manifest.get("parent_dataset_sha256")
+    if not isinstance(parent_sha, str) or len(parent_sha) != 64:
+        raise ValueError("training metadata is missing its parent dataset checksum")
+    if parent_sha != extra.get("parent_dataset_sha256"):
         raise ValueError("training and validation partitions do not share the same parent dataset")
     config_data = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
     instrument = config_data["data"]["instrument"]
