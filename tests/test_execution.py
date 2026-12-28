@@ -86,3 +86,24 @@ def test_market_order_rejects_out_of_order_availability_times():
             tape, decision_time=tape.timestamp.iloc[0],
             order_side="buy", units=1000,
         )
+
+
+def test_market_order_can_use_source_sequence_to_break_timestamp_ties():
+    tape = quote_tape()
+    tape.loc[1, "timestamp"] = tape.loc[0, "timestamp"]
+    fill = execute_market_order(
+        tape, decision_time=tape.timestamp.iloc[0], decision_index=0,
+        order_side="buy", units=1000,
+    )
+    assert fill.fill_time == tape.timestamp.iloc[0]
+    assert fill.reference_ask == pytest.approx(tape.ask.iloc[1])
+
+
+def test_market_order_without_decision_index_stays_strictly_later():
+    tape = quote_tape().iloc[:2].copy()
+    tape.loc[1, "timestamp"] = tape.loc[0, "timestamp"]
+    with pytest.raises(LookupError):
+        execute_market_order(
+            tape, decision_time=tape.timestamp.iloc[0],
+            order_side="buy", units=1000,
+        )
