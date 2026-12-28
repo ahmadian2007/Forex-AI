@@ -43,7 +43,7 @@ On Windows, install the optional MT5 integration extra:
 pip install -e ".[mt5,test]"
 ```
 
-The MetaTrader 5 desktop terminal must be installed and running on the same Windows machine, and the operator should log in to the intended account through the terminal. The connector does not store credentials or submit orders. See [the MT5 integration guide](docs/mt5_integration.md).
+The MetaTrader 5 desktop terminal must be installed and running on the same Windows machine, and the operator should log in to the intended account through the terminal. The connector does not store credentials or submit orders. See [the MT5 integration guide](docs/mt5_integration.md) and [MT5 Strategy Tester training architecture](docs/mt5_strategy_tester.md).
 
 Import a local tick-data export (the license note must reflect the actual terms you have checked):
 
