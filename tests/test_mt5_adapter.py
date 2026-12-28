@@ -65,6 +65,15 @@ def test_symbol_info():
     client.close()
 
 
+def test_latest_tick_returns_utc_event_timestamp():
+    client = MT5ReadOnlyClient(FakeMT5())
+    client.connect()
+    tick = client.latest_tick("EURUSD")
+    assert tick["timestamp"] == pd.Timestamp("2024-01-01", tz="UTC")
+    assert "available_at" not in tick
+    client.close()
+
+
 def test_tick_conversion_uses_utc_without_fabricated_availability():
     client = MT5ReadOnlyClient(FakeMT5())
     client.connect()
