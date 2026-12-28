@@ -261,6 +261,7 @@ def prepare_tester_run(
         f"InpLots={config.lots:.8f}\n"
         f"InpMagic={config.magic}\n"
         f"InpExpectedServer={config.expected_server}\n"
+        f"InpExpectedSymbol={config.symbol}\n"
         f"InpExpectedCurrency={config.currency}\n"
         f"InpExpectedLeverage={int(config.leverage.split(':')[1])}\n"
         f"InpExpectedDeposit={config.deposit:.2f}\n"
