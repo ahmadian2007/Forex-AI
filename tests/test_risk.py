@@ -9,7 +9,7 @@ def test_pip_value_converts_quote_currency_to_account_currency():
     ) == pytest.approx(10.0)
     assert pip_value_account_currency(
         units=100_000, pip_size=0.01, quote_to_account_rate=0.0067
-    ) == pytest.approx(67.0)
+    ) == pytest.approx(6.7)
 
 
 def test_risk_sizing_respects_budget_and_rounds_down():
