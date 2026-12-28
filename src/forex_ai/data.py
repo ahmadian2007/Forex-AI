@@ -72,6 +72,7 @@ def write_parquet_dataset(
     instrument: str,
     source_reference: str,
     license_notes: str,
+    extra_metadata: dict[str, Any] | None = None,
     overwrite: bool = False,
 ) -> Path:
     """Write a validated Parquet file and adjacent provenance manifest.
@@ -108,6 +109,7 @@ def write_parquet_dataset(
         "start_utc": timestamps.iloc[0].isoformat() if len(frame) else None,
         "end_utc": timestamps.iloc[-1].isoformat() if len(frame) else None,
         "diagnostics": quote_diagnostics(frame),
+        "extra_metadata": extra_metadata or {},
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest_path
@@ -130,3 +132,71 @@ def verify_dataset_manifest(
     if manifest.get("file_name") != data_file.name:
         raise ValueError("dataset filename does not match manifest")
     return manifest
+
+
+
+def write_chronological_splits(
+    frame: pd.DataFrame,
+    output_dir: str | Path,
+    *,
+    source_manifest_path: str | Path,
+    train_fraction: float = 0.70,
+    validation_fraction: float = 0.15,
+    test_fraction: float = 0.15,
+    purge_bars: int = 0,
+) -> dict[str, tuple[Path, Path]]:
+    """Create train/validation/test Parquet partitions and linked manifests.
+
+    The source file must already have a verified manifest. The split preserves
+    row order and removes purge rows between partitions. The final test partition
+    remains chronologically last and should be treated as locked.
+    """
+    from .temporal import chronological_split
+
+    validate_quotes(frame)
+    source_manifest = json.loads(Path(source_manifest_path).read_text(encoding="utf-8"))
+    parent_sha = source_manifest.get("sha256")
+    if not isinstance(parent_sha, str) or len(parent_sha) != 64:
+        raise ValueError("source manifest must contain a valid dataset SHA-256")
+
+    indexed = frame.copy()
+    indexed.index = pd.DatetimeIndex(pd.to_datetime(indexed["timestamp"], errors="raise"))
+    partitions = chronological_split(
+        indexed,
+        train_fraction=train_fraction,
+        validation_fraction=validation_fraction,
+        test_fraction=test_fraction,
+        purge_bars=purge_bars,
+    )
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    names = ("train", "validation", "test")
+    if any((destination / f"{name}.parquet").exists()
+           or (destination / f"{name}.parquet.manifest.json").exists()
+           for name in names):
+        raise FileExistsError("one or more split outputs already exist")
+
+    result: dict[str, tuple[Path, Path]] = {}
+    for name in names:
+        part = getattr(partitions, name).reset_index(drop=True)
+        data_path = destination / f"{name}.parquet"
+        manifest_path = write_parquet_dataset(
+            part,
+            data_path,
+            provider=str(source_manifest["provider"]),
+            instrument=str(source_manifest["instrument"]),
+            source_reference=f"{source_manifest['source_reference']}#split={name}",
+            license_notes=str(source_manifest["license_notes"]),
+            extra_metadata={
+                "partition": name,
+                "parent_dataset_sha256": parent_sha,
+                "chronological": True,
+                "train_fraction": train_fraction,
+                "validation_fraction": validation_fraction,
+                "test_fraction": test_fraction,
+                "purge_bars": purge_bars,
+                "final_test_locked": name == "test",
+            },
+        )
+        result[name] = (data_path, manifest_path)
+    return result
