@@ -6,6 +6,7 @@ resample, forward-fill, or infer the availability of unfinished candles.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from .quotes import validate_quotes
@@ -30,7 +31,7 @@ def build_quote_features(
     bid = quotes["bid"].astype(float)
     ask = quotes["ask"].astype(float)
     mid = (bid + ask) / 2.0
-    log_mid = mid.map(__import__("math").log)
+    log_mid = np.log(mid)
     log_return = log_mid.diff()
 
     result = pd.DataFrame(index=quotes.index)
