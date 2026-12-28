@@ -1,0 +1,9 @@
+# Initial research stack. Resolve and lock exact versions after compatibility checks.
+numpy
+pandas
+pyarrow
+PyYAML
+gymnasium
+stable-baselines3
+torch
+pytest
