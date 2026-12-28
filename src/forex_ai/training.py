@@ -200,7 +200,19 @@ def train_dqn(
         if resume_metadata.get("environment") != _environment_metadata(env):
             raise ValueError("resume environment does not match the original training run")
         previous_dataset = resume_metadata.get("dataset_manifest")
-        if previous_dataset != manifest_info:
+        dataset_keys = (
+            "manifest_sha256", "data_sha256", "partition",
+            "parent_dataset_sha256", "instrument", "provider", "source_reference",
+        )
+        previous_identity = (
+            None if previous_dataset is None
+            else {key: previous_dataset.get(key) for key in dataset_keys}
+        )
+        current_identity = (
+            None if manifest_info is None
+            else {key: manifest_info.get(key) for key in dataset_keys}
+        )
+        if previous_identity != current_identity:
             raise ValueError("resume training dataset/manifest does not match the original run")
         previous_config = dict(resume_metadata.get("config") or {})
         current_config = asdict(config)
