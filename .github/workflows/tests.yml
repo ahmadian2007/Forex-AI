@@ -1,6 +1,10 @@
 name: tests
 
 concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
