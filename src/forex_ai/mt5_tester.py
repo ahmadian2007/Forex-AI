@@ -247,8 +247,6 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
                 raise MT5TesterError(f"invalid bid/ask at row {expected_step + 2}")
             if row["obs_spread_fraction"] < 0 or row["obs_position_state"] not in (-1, 0, 1):
                 raise MT5TesterError(f"invalid observation state at row {expected_step + 2}")
-            if row["obs_spread_fraction"] < 0 or row["obs_position_state"] not in (-1, 0, 1):
-                raise MT5TesterError(f"invalid observation state at row {expected_step + 2}")
             if row["position_volume"] < 0 or row["balance"] < 0 or row["equity"] < 0:
                 raise MT5TesterError(f"negative account/position value at row {expected_step + 2}")
             rows.append(row)
