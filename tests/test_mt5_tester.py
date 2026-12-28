@@ -1,6 +1,7 @@
 import csv
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -552,3 +553,29 @@ def test_run_terminal_rejects_modified_prepared_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(tester.sys, "platform", "win32")
     with pytest.raises(MT5TesterError, match="checksum"):
         run_terminal(terminal, folder, profile)
+
+
+
+def test_mql5_bridge_source_keeps_tester_guard_broker_gates_and_deal_ledger():
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "mt5" / "Experts" / "ForexAI" / "ForexAI_TesterBridge.mq5"
+    )
+    source = source_path.read_text(encoding="utf-8")
+    required_contracts = (
+        "MQLInfoInteger(MQL_TESTER)",
+        "ACCOUNT_TRADE_MODE_DEMO",
+        "InpExpectedServer",
+        "InpExpectedSymbol",
+        "InpExpectedCurrency",
+        "InpExpectedLeverage",
+        "InpExpectedDeposit",
+        "OnTradeTransaction",
+        "DEAL_COMMISSION",
+        "DEAL_SWAP",
+        "DEAL_FEE",
+        "STAT_DEALS",
+        "TesterStatistics(STAT_PROFIT)",
+    )
+    for contract in required_contracts:
+        assert contract in source, f"MQL5 tester bridge is missing required contract: {contract}"
