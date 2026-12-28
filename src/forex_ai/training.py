@@ -120,12 +120,13 @@ def train_dqn(
     dataset_manifest_path: str | Path | None = None,
     resume_checkpoint: str | Path | None = None,
     resume_replay_buffer: str | Path | None = None,
+    resume_metadata_path: str | Path | None = None,
 ) -> Path:
     """Train or resume a DQN, saving model, replay buffer, and run metadata.
 
-    A resumed run requires both a model checkpoint and its replay buffer.
-    The caller is responsible for ensuring the environment/data/configuration
-    are compatible with the checkpoint.
+    Resume accepts only the final model/replay pair from a run and requires
+    its run_metadata.json so hashes, data lineage, environment, and settings
+    can be checked before loading.
     """
     from stable_baselines3 import DQN
     from stable_baselines3.common.callbacks import CheckpointCallback
@@ -176,15 +177,38 @@ def train_dqn(
     resuming = resume_checkpoint is not None
     if resuming != (resume_replay_buffer is not None):
         raise ValueError("resume requires both a model checkpoint and its matching replay buffer")
+    if resuming != (resume_metadata_path is not None):
+        raise ValueError("resume requires the run_metadata.json from the same training run")
     if any(destination.iterdir()):
         raise FileExistsError("output_dir must be empty; use a fresh directory for every run or resume")
+    resume_metadata = None
+    resume_metadata_bytes = None
     if resuming:
-        if resume_replay_buffer is None:
-            raise ValueError("resume requires the matching replay buffer")
         checkpoint = Path(resume_checkpoint)
         replay = Path(resume_replay_buffer)
-        if not checkpoint.is_file() or not replay.is_file():
-            raise FileNotFoundError("resume checkpoint or replay buffer does not exist")
+        resume_metadata_file = Path(resume_metadata_path)
+        if not checkpoint.is_file() or not replay.is_file() or not resume_metadata_file.is_file():
+            raise FileNotFoundError("resume model, replay buffer, or run metadata does not exist")
+        resume_metadata_bytes = resume_metadata_file.read_bytes()
+        resume_metadata = json.loads(resume_metadata_bytes)
+        checkpoint_sha = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+        replay_sha = hashlib.sha256(replay.read_bytes()).hexdigest()
+        if checkpoint_sha != resume_metadata.get("model_sha256"):
+            raise ValueError("resume checkpoint checksum does not match run metadata")
+        if replay_sha != resume_metadata.get("replay_buffer_sha256"):
+            raise ValueError("resume replay-buffer checksum does not match run metadata")
+        if resume_metadata.get("environment") != _environment_metadata(env):
+            raise ValueError("resume environment does not match the original training run")
+        previous_dataset = resume_metadata.get("dataset_manifest")
+        if previous_dataset != manifest_info:
+            raise ValueError("resume training dataset/manifest does not match the original run")
+        previous_config = dict(resume_metadata.get("config") or {})
+        current_config = asdict(config)
+        for mutable_key in ("total_timesteps", "checkpoint_frequency", "device"):
+            previous_config.pop(mutable_key, None)
+            current_config.pop(mutable_key, None)
+        if previous_config != current_config:
+            raise ValueError("resume DQN configuration differs from the original training run")
         model = DQN.load(str(checkpoint), env=env, device=config.device)
         model.load_replay_buffer(str(replay))
     else:
@@ -247,6 +271,14 @@ def train_dqn(
         },
         "dataset_manifest": manifest_info,
         "resume_checkpoint": str(resume_checkpoint) if resuming else None,
+        "resume_run_metadata": str(resume_metadata_path) if resuming else None,
+        "resume_run_metadata_sha256": (
+            hashlib.sha256(resume_metadata_bytes).hexdigest()
+            if resume_metadata_bytes is not None else None
+        ),
+        "resumed_from_num_timesteps": (
+            int(resume_metadata["num_timesteps"]) if resume_metadata is not None else None
+        ),
     }
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     return model_path.with_suffix(".zip")
