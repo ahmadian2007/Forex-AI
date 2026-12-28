@@ -11,6 +11,9 @@ on:
     paths:
       - "src/forex_ai/**"
       - "tests/test_sb3_smoke.py"
+      - "tests/test_qrdqn_training.py"
+      - "scripts/train_qrdqn.py"
+      - "pyproject.toml"
       - "requirements-rl.txt"
       - ".github/workflows/rl-smoke.yml"
 
@@ -27,8 +30,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install stable-baselines3
-      - name: Run DQN smoke tests
+          pip install stable-baselines3 sb3-contrib
+      - name: Run DQN and QR-DQN smoke tests
         env:
           PYTHONPATH: src
-        run: pytest -q tests/test_sb3_smoke.py
+        run: pytest -q tests/test_sb3_smoke.py tests/test_qrdqn_training.py
