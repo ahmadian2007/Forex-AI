@@ -78,9 +78,13 @@ def train_dqn(
         manifest_file = Path(dataset_manifest_path)
         manifest_bytes = manifest_file.read_bytes()
         json.loads(manifest_bytes)
+        manifest_data = json.loads(manifest_bytes)
         manifest_info = {
             "path": str(manifest_file),
-            "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+            "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+            "data_sha256": manifest_data.get("sha256"),
+            "partition": manifest_data.get("extra_metadata", {}).get("partition"),
+            "parent_dataset_sha256": manifest_data.get("extra_metadata", {}).get("parent_dataset_sha256"),
         }
 
     destination = Path(output_dir)
