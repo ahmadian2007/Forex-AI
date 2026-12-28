@@ -38,3 +38,15 @@ Reward must reflect changes in marked-to-market account equity after realized an
 ## Model lifecycle
 
 Research checkpoint -> reproducible evaluation -> locked out-of-sample review -> paper-trading candidate -> explicit human approval -> controlled deployment. Keep approved models immutable and retain rollback capability. A new training run never automatically replaces a deployed model.
+
+
+## Implemented research baseline
+
+The current branch now includes:
+- canonical bid/ask quote validation and CSV/Parquet loading;
+- checksum/provenance manifests for Parquet datasets;
+- trailing quote features (mid, spread, log return, trailing mean and volatility);
+- quote-side P&L and a next-available-quote market-fill primitive;
+- a single-instrument, fixed-size quote trading simulator with actions hold/long/short/flat.
+
+The simulator is deliberately limited: it does not yet model account-currency conversion, swap schedules, margin, liquidation, partial fills, market impact, or broker-specific order constraints. Its outputs are research diagnostics only. The optional Gymnasium adapter and RL agents follow after the simulator's accounting and temporal behavior are independently tested.
