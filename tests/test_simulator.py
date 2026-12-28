@@ -172,7 +172,9 @@ def test_observation_exposes_realized_balance_and_episode_horizon():
     assert after_close[-1] == pytest.approx(0.8)
 
 
-def test_full_partition_observation_marks_horizon_as_unspecified():
+def test_full_partition_observation_tracks_remaining_evaluation_horizon():
     env = QuoteTradingSimulator(tape(), lookback=5)
     observation, _ = env.reset()
     assert observation[-1] == pytest.approx(1.0)
+    next_observation, _, _, _, _ = env.step(0)
+    assert next_observation[-1] < observation[-1]
