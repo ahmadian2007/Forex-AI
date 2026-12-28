@@ -21,9 +21,10 @@ The `foundation` branch contains:
 - next-available-quote market fills with bid/ask, commission and adverse slippage;
 - a fixed-size single-position quote simulator and Gymnasium adapter;
 - no-trade, buy-and-hold and seeded-random baselines;
-- net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption.
+- net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption;
+- standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent.
 
-The simulator is intentionally a research baseline, not a broker emulator. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, account-currency conversion, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
+The simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
 ## Setup
 
