@@ -63,13 +63,31 @@ def main() -> None:
         raise ValueError("locked test requires final_test_locked metadata and --confirm-final-test")
     if args.partition == "validation" and extra.get("final_test_locked") is not False:
         raise ValueError("validation manifest is missing expected partition metadata")
-    if training_manifest.get("parent_dataset_sha256") != extra.get("parent_dataset_sha256"):
+    parent_sha = training_manifest.get("parent_dataset_sha256")
+    if not isinstance(parent_sha, str) or len(parent_sha) != 64:
+        raise ValueError("training run metadata is missing its parent dataset checksum")
+    if parent_sha != extra.get("parent_dataset_sha256"):
         raise ValueError("training and evaluation partitions do not share the same parent dataset")
     if training_manifest.get("data_sha256") is None:
         raise ValueError("training run metadata is missing its dataset checksum")
 
     config_data = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
     instrument = config_data["data"]["instrument"]
+    if training_manifest.get("instrument") != instrument:
+        raise ValueError("training dataset instrument does not match config")
+    training_environment = metadata.get("environment") or {}
+    expected_environment = {
+        "initial_balance": float(config_data["environment"]["initial_balance"]),
+        "units": float(config_data["environment"]["units"]),
+        "lookback": int(config_data["environment"]["lookback"]),
+        "commission_quote_per_unit_per_side": float(
+            config_data["environment"].get("commission_quote_per_unit_per_side", 0.0)
+        ),
+        "slippage_price": float(config_data["environment"].get("slippage_price", 0.0)),
+    }
+    for key, expected in expected_environment.items():
+        if training_environment.get(key) != expected:
+            raise ValueError(f"evaluation config {key} differs from the training environment")
     if manifest.get("instrument") != instrument:
         raise ValueError("evaluation dataset instrument does not match config")
     quotes = load_quotes(args.data)
