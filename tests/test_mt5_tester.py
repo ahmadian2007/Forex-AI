@@ -1,0 +1,116 @@
+import csv
+import json
+
+import pytest
+
+from forex_ai.mt5_tester import (
+    MT5TesterConfig, MT5TesterError, TRANSITION_COLUMNS,
+    ingest_transition_file, prepare_tester_run,
+)
+
+
+def config(run_id="poc-001"):
+    return MT5TesterConfig(
+        run_id=run_id, symbol="EURUSD", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05",
+    )
+
+
+def write_log(path, run_id="poc-001", rows=None, columns=TRANSITION_COLUMNS):
+    rows = rows if rows is not None else [
+        [1, run_id, 0, 0, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 10009, 123],
+        [1, run_id, 0, 1, 1704067260, 1.1001, 1.1003, 1704067260, 3, -1, 0, 10001, 10001, 1, 10009, 124],
+    ]
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream, delimiter="\t")
+        writer.writerow(columns)
+        writer.writerows(rows)
+
+
+def test_prepare_creates_manifest_config_and_event_log(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["status"] == "prepared"
+    assert manifest["run_id"] == "poc-001"
+    assert "Model=3" in (folder / "tester.ini").read_text()
+    assert "InpRunId=poc-001" in (folder / "expert_inputs.set").read_text()
+    assert json.loads((folder / "events.jsonl").read_text().splitlines()[0])["event"] == "run_prepared"
+
+
+def test_prepare_refuses_to_overwrite_run(tmp_path):
+    prepare_tester_run(config(), tmp_path)
+    with pytest.raises(MT5TesterError, match="already exists"):
+        prepare_tester_run(config(), tmp_path)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"run_id": "../escape"}, {"symbol": "EUR/USD"},
+    {"start_date": "2024-01-05", "end_date": "2024-01-05"},
+    {"deposit": 0}, {"leverage": "100"}, {"model": 0},
+])
+def test_config_validation(kwargs):
+    values = dict(run_id="poc-002", symbol="EURUSD", timeframe="M1",
+                  start_date="2024-01-01", end_date="2024-01-05")
+    values.update(kwargs)
+    with pytest.raises(MT5TesterError):
+        MT5TesterConfig(**values).validate()
+
+
+def test_ingestion_validates_and_writes_summary(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "poc.tsv"
+    write_log(source)
+    summary = ingest_transition_file(source, folder)
+    assert summary["transition_count"] == 2
+    assert summary["actions"] == {"0": 0, "1": 1, "3": 1}
+    assert (folder / "transitions.tsv").exists()
+    assert json.loads((folder / "manifest.json").read_text())["status"] == "ingested"
+    assert json.loads((folder / "events.jsonl").read_text().splitlines()[-1])["event"] == "transitions_ingested"
+
+
+def test_ingestion_rejects_wrong_run_id(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "wrong.tsv"
+    write_log(source, run_id="another-run")
+    with pytest.raises(MT5TesterError, match="run_id mismatch"):
+        ingest_transition_file(source, folder)
+
+
+def test_ingestion_rejects_out_of_order_steps(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "bad.tsv"
+    rows = [
+        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+    ]
+    write_log(source, rows=rows)
+    with pytest.raises(MT5TesterError, match="non-sequential"):
+        ingest_transition_file(source, folder)
+
+
+def test_ingestion_rejects_backwards_timestamps(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "bad.tsv"
+    rows = [
+        [1, "poc-001", 0, 0, 1704067260, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+    ]
+    write_log(source, rows=rows)
+    with pytest.raises(MT5TesterError, match="event time moved backwards"):
+        ingest_transition_file(source, folder)
+
+
+def test_ingestion_rejects_nonfinite_values(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "bad.tsv"
+    rows = [[1, "poc-001", 0, 0, 1704067200, "nan", 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0]]
+    write_log(source, rows=rows)
+    with pytest.raises(MT5TesterError, match="non-finite"):
+        ingest_transition_file(source, folder)
+
+
+def test_ingestion_rejects_empty_file(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "empty.tsv"
+    write_log(source, rows=[])
+    with pytest.raises(MT5TesterError, match="no decision rows"):
+        ingest_transition_file(source, folder)
