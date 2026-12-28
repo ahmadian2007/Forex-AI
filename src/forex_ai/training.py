@@ -133,12 +133,22 @@ def train_dqn(
         manifest_bytes = manifest_file.read_bytes()
         json.loads(manifest_bytes)
         manifest_data = json.loads(manifest_bytes)
+        split_metadata = manifest_data.get("extra_metadata") or {}
+        if split_metadata.get("partition") != "train" or split_metadata.get("final_test_locked") is not False:
+            raise ValueError("DQN training requires a manifest-marked train partition")
+        parent_sha = split_metadata.get("parent_dataset_sha256")
+        if not isinstance(parent_sha, str) or len(parent_sha) != 64:
+            raise ValueError("training manifest must identify its parent dataset checksum")
         manifest_info = {
             "path": str(manifest_file),
             "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
             "data_sha256": manifest_data.get("sha256"),
-            "partition": manifest_data.get("extra_metadata", {}).get("partition"),
-            "parent_dataset_sha256": manifest_data.get("extra_metadata", {}).get("parent_dataset_sha256"),
+            "partition": split_metadata.get("partition"),
+            "parent_dataset_sha256": parent_sha,
+            "instrument": manifest_data.get("instrument"),
+            "provider": manifest_data.get("provider"),
+            "source_reference": manifest_data.get("source_reference"),
+            "source_metadata": split_metadata,
         }
 
     destination = Path(output_dir)
