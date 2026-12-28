@@ -14,13 +14,14 @@ A research-first framework for developing and evaluating deep-reinforcement-lear
 ## Current development status
 
 The `foundation` branch contains:
-- UTC bid/ask quote validation and CSV/Parquet ingestion;
-- quote quality diagnostics and SHA-256 provenance manifests;
+- local Dukascopy-node and HistData tick CSV importers;
+- UTC bid/ask quote validation, Parquet storage, diagnostics and SHA-256 provenance manifests;
+- chronological train/validation/locked-test partitions that keep duplicate timestamps together;
 - causal trailing quote features and future-mutation tests;
 - next-available-quote market fills with bid/ask, commission and adverse slippage;
 - a fixed-size single-position quote simulator and Gymnasium adapter;
-- no-trade, buy-and-hold and seeded-random baseline policies;
-- episode evaluation metrics and GitHub Actions tests.
+- no-trade, buy-and-hold and seeded-random baselines;
+- net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption.
 
 The simulator is intentionally a research baseline, not a broker emulator. It does not yet model swap schedules, account-currency conversion, margin, liquidation, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
@@ -34,11 +35,21 @@ python -m venv .venv
 pip install -e ".[rl,test]"
 ```
 
-Create chronological partitions from a verified source dataset:
+Import a local tick-data export (the license note must reflect the actual terms you have checked):
 
 ```bash
-python scripts/split_dataset.py --data data/processed/EURUSD.parquet --manifest data/processed/EURUSD.parquet.manifest.json --output-dir data/datasets/EURUSD --purge-bars 20
+python scripts/import_market_data.py --provider dukascopy-node --input data/raw/EURUSD.csv --output data/processed/EURUSD.parquet --instrument EURUSD --license-notes "Research use; underlying data terms reviewed on [date]"
 ```
+
+For HistData Generic ASCII, use `--provider histdata`. Its timestamps are fixed EST (UTC-5) without daylight-saving adjustments.
+
+Create chronological partitions from the verified source dataset:
+
+```bash
+python scripts/split_dataset.py --data data/processed/EURUSD.parquet --manifest data/processed/EURUSD.parquet.manifest.json --output-dir data/datasets/EURUSD
+```
+
+Set `--purge-bars` when required by the maximum overlapping label or holding horizon. It counts unique timestamps; with tick data, choose this value carefully rather than assuming it means minutes or conventional bars.
 
 Train a DQN using only the manifest-marked training partition:
 
