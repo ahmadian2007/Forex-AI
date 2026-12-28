@@ -65,3 +65,8 @@ Report net return and equity curve alongside Sharpe, Sortino, maximum drawdown, 
 ## Data sources to assess
 
 Potential sources include Dukascopy/dukascopy-node, HistData, OANDA v20, and MetaTrader 5 history. Verify current access, coverage, timestamp conventions, bid/ask availability, redistribution rights, and terms before selecting a production dataset. Keep credentials out of Git.
+
+
+## Chronological partitioning implementation
+
+The dataset splitter uses unique timestamps as the partition unit, so multiple quote records sharing one timestamp cannot be split across train/validation/test. Purge gaps are also counted in unique timestamps. Each Parquet partition receives its own checksum manifest, linked to the parent dataset checksum. The final test manifest is explicitly marked locked. The DQN CLI refuses to train unless the supplied manifest identifies the partition as train and its checksum matches the file.
