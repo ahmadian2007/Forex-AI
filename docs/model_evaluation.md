@@ -53,3 +53,13 @@ Choose fold sizes and purge gaps from the actual sampling cadence and maximum
 feature/holding overlap. For irregular quote-event data, do not interpret a
 timestamp group as a minute or bar. Annualization remains disabled unless an
 explicit `--periods-per-year` assumption is supplied.
+
+
+## Validation-only cost stress testing
+
+Use `scripts/stress_test_sb3.py` to replay the same frozen policy and
+validation chronology under wider spreads, higher commission and more
+slippage. The default scenarios are base, 1.5x and 2x all three costs; custom
+scenarios can be supplied as `name:spread:commission:slippage`. The output
+contains each deterministic evaluation report and a hash-linked summary. It
+does not accept locked-test data and does not tune the model.
