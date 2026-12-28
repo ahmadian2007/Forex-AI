@@ -142,8 +142,11 @@ def train_dqn(
     model.save_replay_buffer(str(replay_path))
     finished = datetime.now(timezone.utc)
 
+    model_file = model_path.with_suffix(".zip")
     metadata = {
         "algorithm": "DQN",
+        "model_sha256": hashlib.sha256(model_file.read_bytes()).hexdigest(),
+        "replay_buffer_sha256": hashlib.sha256(replay_path.read_bytes()).hexdigest(),
         "policy": "MlpPolicy",
         "config": asdict(config),
         "started_at_utc": started.isoformat(),
