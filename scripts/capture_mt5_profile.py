@@ -22,7 +22,7 @@ def main() -> None:
     with MT5ReadOnlyClient(terminal_path=args.terminal) as client:
         profile = client.environment_profile(args.symbol)
     output.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(profile, indent=2, sort_keys=True, allow_nan=False) + "\\n"
+    payload = json.dumps(profile, indent=2, sort_keys=True, allow_nan=False) + "\n"
     output.write_text(payload, encoding="utf-8")
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
     print(json.dumps({"profile": str(output), "sha256": digest, "symbol": args.symbol}, indent=2))
