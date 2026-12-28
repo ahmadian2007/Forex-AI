@@ -2,12 +2,13 @@
 // Research/testing EA only. It has no Python socket, no model loading and no
 // live-trading deployment purpose. Run only inside Strategy Tester.
 #property strict
-#property version   "1.10"
+#property version   "1.11"
 #property description "Forex-AI deterministic tester telemetry bridge"
 
 #include <Trade/Trade.mqh>
 
 input string InpRunId = "manual-run";
+input string InpExpectedSymbol = "EURUSD@";
 input double InpLots = 0.01;
 input ulong InpMagic = 62026001;
 input string InpExpectedServer = "WMMarkets-Demo";
