@@ -47,6 +47,12 @@ def main() -> None:
             env_cfg.get("commission_quote_per_unit_per_side", 0.0)
         ),
         slippage_price=float(env_cfg.get("slippage_price", 0.0)),
+        random_start=bool(env_cfg.get("random_start", True)),
+        episode_length=(
+            int(env_cfg["episode_length"])
+            if env_cfg.get("episode_length") is not None else None
+        ),
+        seed=int(agent_cfg.get("seed", config_data["project"]["seed"])),
     )
     dqn_config = DQNConfig(
         total_timesteps=int(agent_cfg["total_timesteps"]),
