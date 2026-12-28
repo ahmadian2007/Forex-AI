@@ -136,3 +136,53 @@ def test_failed_initialization_fails_closed():
     api.initialize = lambda **kwargs: False
     with pytest.raises(MT5UnavailableError, match="initialize failed"):
         MT5ReadOnlyClient(api).connect()
+
+
+
+def test_environment_profile_is_sanitized_and_preserves_exact_symbol():
+    class ProfileMT5(FakeMT5):
+        def account_info(self):
+            return SimpleNamespace(_asdict=lambda: {
+                "login": 123456, "name": "Private Name", "company": "WMMARKETS",
+                "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100,
+                "trade_mode": 0, "margin_mode": 2, "trade_allowed": True,
+                "trade_expert": True,
+            })
+
+        def symbol_info(self, symbol):
+            return SimpleNamespace(_asdict=lambda: {
+                "name": symbol, "digits": 5, "point": 0.00001,
+                "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+                "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0,
+                "trade_tick_value_loss": 1.0, "volume_min": 0.01,
+                "volume_max": 100.0, "volume_step": 0.01, "trade_exemode": 2,
+                "trade_calc_mode": 0, "swap_mode": 1, "swap_long": -3.0,
+                "swap_short": 1.0,
+            })
+
+    api = ProfileMT5()
+    client = MT5ReadOnlyClient(api)
+    client.connect()
+    profile = client.environment_profile("EURUSD@")
+    assert profile["symbol"] == "EURUSD@"
+    assert profile["account"]["server"] == "WMMarkets-Demo"
+    assert profile["symbol_spec"]["trade_contract_size"] == 100000.0
+    assert "login" not in profile["account"]
+    assert "name" not in profile["account"]
+    assert profile["privacy"]["credentials_included"] is False
+    client.close()
+
+
+def test_environment_profile_rejects_missing_execution_metadata():
+    class IncompleteMT5(FakeMT5):
+        def account_info(self):
+            return SimpleNamespace(_asdict=lambda: {"currency": "USD"})
+
+        def symbol_info(self, symbol):
+            return SimpleNamespace(_asdict=lambda: {"name": symbol})
+
+    client = MT5ReadOnlyClient(IncompleteMT5())
+    client.connect()
+    with pytest.raises(Exception, match="missing required fields"):
+        client.environment_profile("EURUSD@")
+    client.close()

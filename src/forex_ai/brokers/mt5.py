@@ -166,3 +166,70 @@ class MT5ReadOnlyClient:
             raise MT5RequestError("MT5 rates contain no time field")
         frame.insert(0, "timestamp", pd.to_datetime(frame["time"], unit="s", utc=True))
         return frame
+
+
+    def environment_profile(self, symbol: str) -> dict[str, Any]:
+        """Capture a sanitized, read-only broker/account/symbol execution profile.
+
+        Account login and client name are deliberately excluded. The symbol is
+        looked up using the exact supplied string; suffixes are never removed.
+        """
+        if not symbol or not symbol.strip():
+            raise ValueError("symbol must be a non-empty string")
+        account_raw = self.account_info()
+        symbol_raw = self.symbol_info(symbol)
+        if symbol_raw.get("name") != symbol:
+            raise MT5RequestError("MT5 returned symbol metadata for a different symbol")
+
+        account_fields = (
+            "company", "server", "currency", "leverage", "trade_mode",
+            "margin_mode", "trade_allowed", "trade_expert", "margin_so_mode",
+            "margin_so_call", "margin_so_so", "fifo_close",
+        )
+        symbol_fields = (
+            "name", "description", "currency_base", "currency_profit",
+            "currency_margin", "digits", "point", "trade_contract_size",
+            "trade_tick_size", "trade_tick_value", "trade_tick_value_profit",
+            "trade_tick_value_loss", "volume_min", "volume_max", "volume_step",
+            "trade_exemode", "trade_calc_mode", "swap_mode", "swap_long",
+            "swap_short", "trade_stops_level", "trade_freeze_level",
+            "filling_mode", "order_mode", "trade_mode", "swap_rollover3days",
+            "spread", "spread_float", "margin_initial", "margin_maintenance",
+        )
+        account = {key: account_raw[key] for key in account_fields if key in account_raw}
+        symbol_spec = {key: symbol_raw[key] for key in symbol_fields if key in symbol_raw}
+        required_account = ("company", "server", "currency", "leverage", "trade_mode")
+        required_symbol = (
+            "name", "digits", "point", "trade_contract_size", "trade_tick_size",
+            "volume_min", "volume_max", "volume_step", "trade_exemode",
+            "trade_calc_mode", "swap_mode",
+        )
+        missing_account = [key for key in required_account if account.get(key) is None]
+        missing_symbol = [key for key in required_symbol if symbol_spec.get(key) is None]
+        if missing_account:
+            raise MT5RequestError(f"MT5 account profile is missing required fields: {missing_account}")
+        if missing_symbol:
+            raise MT5RequestError(f"MT5 symbol profile is missing required fields: {missing_symbol}")
+
+        terminal = {}
+        api = self._require_connection()
+        if hasattr(api, "terminal_info"):
+            raw_terminal = _record_dict(api.terminal_info()) or {}
+            terminal = {
+                key: raw_terminal[key]
+                for key in ("name", "build", "connected", "trade_allowed")
+                if key in raw_terminal
+            }
+        return {
+            "schema_version": 1,
+            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+            "symbol": symbol,
+            "account": account,
+            "symbol_spec": symbol_spec,
+            "terminal": terminal,
+            "privacy": {
+                "account_login_included": False,
+                "client_name_included": False,
+                "credentials_included": False,
+            },
+        }
