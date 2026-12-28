@@ -118,6 +118,9 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
     }
     _json_write(run_dir / "manifest.json", manifest)
     ini = [
+        "[Common]",
+        "ShutdownTerminal=1",
+        "",
         "[Tester]",
         f"Expert={config.expert}",
         f"Symbol={config.symbol}",
@@ -136,7 +139,6 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
         f"ExpertParameters={config.run_id}.set",
         f"Report=ForexAI_{config.run_id}",
         "ReplaceReport=1",
-        "ShutdownTerminal=1",
         "",
     ]
     (run_dir / "tester.ini").write_text("\n".join(ini), encoding="utf-8")
