@@ -51,7 +51,7 @@
 - [x] Add validation-only spread, commission and slippage stress testing for frozen SB3 policies; broker-realistic cost inputs remain pending.
 - [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.
 - [ ] Calibration checks and ablations.
-- [ ] PBO/CSCV supplementary analysis.
+- [x] Add CSCV PBO analysis over predeclared candidate-model by non-overlapping validation-fold matrices, with seed aggregation and locked-test exclusion.
 - [x] Add a shared deterministic SB3 evaluator for DQN/QR-DQN/PPO with model hashing, full equity curve, action counts, closed-trade PnL, exposure, turnover, costs and locked-test authorization.
 - [x] Integrate fold planning with fresh per-fold/per-seed DQN/QR-DQN/PPO training runs, common execution settings, cross-model comparison reports, immutable model-artifact manifests, and parent-dataset lineage checks; real-market empirical runs remain pending.
 - [x] Add deterministic DQN/QR-DQN/PPO ONNX export with validation-only Python action-parity checks and immutable export manifests.
