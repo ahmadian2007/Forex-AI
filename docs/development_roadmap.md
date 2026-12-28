@@ -37,7 +37,10 @@
 - [x] Add a CLI that accepts only a manifest-marked training partition.
 - [x] Add an optional CPU DQN smoke-training workflow.
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
-- [ ] Add PPO baseline and compare it with DQN only after the simulator's missing market mechanics are implemented.
+- [ ] Add QR-DQN (SB3-Contrib) as the next controlled RL candidate; compare on identical folds, seeds, costs and evaluation metrics.
+- [ ] Add PPO baseline after execution accounting and environment mechanics are strengthened.
+- [ ] Add causal temporal CNN/recurrent candidates only after sequence leakage, episode reset and hidden-state tests are in place.
+- [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
 
 ## Phase 4 — Evaluation and research
 - [ ] Chronological train/validation/locked-test protocol.
@@ -45,6 +48,8 @@
 - [ ] Cost and slippage stress tests.
 - [ ] Risk-adjusted and tail-risk metrics, calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
+- [ ] Common multi-model evaluation report and immutable model-artifact manifest.
+- [ ] Frozen model export plus Python/MQL5 feature/action parity tests before any MT5 inference use.
 
 ## Phase 5 — MT5 demo / paper trading
 - [x] Isolated read-only MT5 terminal adapter with injectable API and mocked tests.
