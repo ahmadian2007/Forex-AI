@@ -5,7 +5,8 @@
 - [x] Establish architecture, data/validation principles, and open-source shortlist.
 - [ ] Verify dependency compatibility, licenses, and maintenance against current upstream releases.
 - [x] Add an installable Python package layout and optional RL dependency group.
-- [ ] Select an initial data provider and document terms/provenance.
+- [x] Compare Dukascopy-node, HistData, OANDA v20, and MT5 data characteristics and document licensing/access caveats.
+- [ ] Confirm intended data-use rights and validate a small real-data sample before selecting the production research source.
 
 ## Phase 1 — Data foundation
 - [x] Define canonical bid/ask quote schema and initial UTC validation.
