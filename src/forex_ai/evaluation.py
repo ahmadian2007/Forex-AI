@@ -139,7 +139,7 @@ def evaluate_policy(
             raise RuntimeError("unexpected truncated episode")
         steps += 1
         equity.append(float(info["equity"]))
-        if info["position"] is not None:
+        if info.get("exposure_during_transition", info["position"] is not None):
             exposure_steps += 1
 
         for event in info["events"]:
