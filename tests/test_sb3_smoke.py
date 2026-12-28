@@ -22,7 +22,10 @@ def quotes(n=80):
 
 
 def test_dqn_smoke_training_saves_model_buffer_and_metadata(tmp_path):
-    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=1000)
+    env = GymnasiumQuoteTradingEnv(
+        quotes(), lookback=10, units=1000,
+        random_start=True, episode_length=30,
+    )
     config = DQNConfig(
         total_timesteps=64,
         learning_rate=1e-3,
