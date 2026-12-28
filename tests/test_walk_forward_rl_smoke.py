@@ -157,3 +157,6 @@ def test_dqn_qrdqn_ppo_complete_one_fold_seeded_walk_forward(tmp_path):
         assert export_manifest["python_onnx_parity"]["status"] == "passed"
         assert export_manifest["python_onnx_parity"]["mismatch_count"] == 0
         assert export_manifest["mql5_parity"]["status"] == "not_run"
+        assert export_manifest["mql5_parity_vectors_csv"] == "parity_vectors.csv"
+        assert (export_manifest_path.parent / "parity_vectors.csv").is_file()
+        assert export_manifest["mt5_parity_set_file"] == "mt5_parity_inputs.set"
