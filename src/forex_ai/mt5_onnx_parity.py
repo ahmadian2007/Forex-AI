@@ -64,6 +64,8 @@ def prepare_mt5_onnx_parity(
     presets_dir = Path(terminal_data_dir) / "MQL5" / "Presets"
     files_dir.mkdir(parents=True, exist_ok=True)
     presets_dir.mkdir(parents=True, exist_ok=True)
+    if (files_dir / "parity_result.csv").exists():
+        raise FileExistsError("remove the previous parity_result.csv before preparing a new run")
     output = root / f"mt5_parity_preparation_{run_id}.json"
     if output.exists():
         raise FileExistsError(f"parity preparation manifest already exists: {output}")

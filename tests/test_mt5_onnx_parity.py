@@ -60,9 +60,9 @@ def test_verify_mt5_onnx_parity_checks_actual_hashes_and_machine_result(tmp_path
         writer.writeheader()
         writer.writerow({
             "run_id": "run-001", "status": "passed",
-            "model_file": "ForexAI\\policy.onnx", "model_sha256": manifest["onnx_sha256"],
+            "model_file": "ForexAI\\policy.onnx", "model_sha256": manifest["onnx_sha256"].upper(),
             "vectors_file": "ForexAI\\parity_vectors.csv",
-            "vectors_sha256": manifest["mql5_parity_vectors_csv_sha256"],
+            "vectors_sha256": manifest["mql5_parity_vectors_csv_sha256"].upper(),
             "vector_count": 1, "mismatch_count": 0, "terminal_build": 5500,
             "input_name": "observation", "output_name": "action", "observation_dim": 1,
             "error": "",
@@ -93,3 +93,13 @@ def test_verify_mt5_onnx_parity_rejects_wrong_model_file(tmp_path):
         verify_mt5_onnx_parity(
             root, result, wrong, root / "parity_vectors.csv", tmp_path / "bad.json",
         )
+
+
+def test_prepare_refuses_stale_terminal_parity_result(tmp_path):
+    root, _ = make_export(tmp_path)
+    terminal = tmp_path / "terminal"
+    stale = terminal / "MQL5" / "Files" / "ForexAI" / "parity_result.csv"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("stale", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="previous parity_result"):
+        prepare_mt5_onnx_parity(root, terminal, run_id="run-new")
