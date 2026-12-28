@@ -86,7 +86,11 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     manifest_path = write_parquet_dataset(
         frame, dataset, provider="synthetic-fixture", instrument="EURUSD",
         source_reference="test fixture", license_notes="Synthetic test data",
-        extra_metadata={"partition": "train", "parent_dataset_sha256": "a" * 64},
+        extra_metadata={
+            "partition": "train",
+            "final_test_locked": False,
+            "parent_dataset_sha256": "a" * 64,
+        },
     )
     manifest = json.loads(manifest_path.read_text())
     env = GymnasiumQuoteTradingEnv(frame, lookback=10)
