@@ -31,6 +31,7 @@
 - [x] Add an optional Stable-Baselines3 DQN training helper with configuration, metadata, model checkpoints and replay-buffer saving/resumption.
 - [x] Add a CLI that accepts only a manifest-marked training partition.
 - [x] Add an optional CPU DQN smoke-training workflow.
+- [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
 - [ ] Add PPO baseline and compare it with DQN only after the simulator's missing market mechanics are implemented.
 
 ## Phase 4 — Evaluation and research
