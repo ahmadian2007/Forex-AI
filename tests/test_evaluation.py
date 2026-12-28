@@ -70,3 +70,18 @@ def test_evaluation_accepts_gymnasium_environment_wrapper():
     result = evaluate_policy(env, NoTradePolicy())
     assert result["steps"] == len(tape()) - 10 - 1
     assert result["open_position_at_end"] is False
+
+
+def test_sortino_uses_downside_deviation_from_zero():
+    metrics = performance_metrics(
+        [100.0, 101.0, 99.0, 100.0],
+        [],
+        exposure_steps=0,
+        total_steps=3,
+        turnover_units=0.0,
+        holding_steps=[],
+    )
+    returns = np.array([0.01, 99.0 / 101.0 - 1.0, 100.0 / 99.0 - 1.0])
+    expected_downside = np.sqrt(np.mean(np.minimum(returns, 0.0) ** 2))
+    assert metrics["downside_deviation_per_step"] == pytest.approx(expected_downside)
+    assert metrics["sortino_per_step"] == pytest.approx(returns.mean() / expected_downside)
