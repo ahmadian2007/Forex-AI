@@ -10,6 +10,41 @@ input string InpExpectedVectorsSha256 = "";
 input int InpExpectedVectorCount = 0;
 input int InpObservationDim = 0;
 
+string g_actual_model_sha256 = "";
+string g_actual_vectors_sha256 = "";
+
+string FileSha256(const string file_name)
+  {
+   int handle = FileOpen(file_name, FILE_READ | FILE_BIN);
+   if(handle == INVALID_HANDLE)
+      return "";
+   ulong size = FileSize(handle);
+   if(size == 0 || size > 2147483647)
+     {
+      FileClose(handle);
+      return "";
+     }
+   uchar data[];
+   if(ArrayResize(data, (int)size) < 0)
+     {
+      FileClose(handle);
+      return "";
+     }
+   uint read_count = FileReadArray(handle, data, 0, (uint)size);
+   FileClose(handle);
+   if(read_count != size)
+      return "";
+   uchar key[];
+   uchar digest[];
+   int digest_size = CryptEncode(CRYPT_HASH_SHA256, data, key, digest);
+   if(digest_size != 32)
+      return "";
+   string hex = "";
+   for(int index = 0; index < digest_size; index++)
+      hex += StringFormat("%02X", digest[index]);
+   return hex;
+  }
+
 void WriteResult(const string status, const int tested, const int mismatches,
                  const string input_name, const string output_name, const string error)
   {
@@ -19,11 +54,13 @@ void WriteResult(const string status, const int tested, const int mismatches,
       PrintFormat("ForexAI ONNX parity: cannot write result CSV, error=%d", GetLastError());
       return;
      }
-   FileWrite(file, "run_id", "status", "model_file", "model_sha256",
-             "vectors_file", "vectors_sha256", "vector_count", "mismatch_count",
+   FileWrite(file, "run_id", "status", "model_file", "expected_model_sha256",
+             "actual_model_sha256", "vectors_file", "expected_vectors_sha256",
+             "actual_vectors_sha256", "vector_count", "mismatch_count",
              "terminal_build", "input_name", "output_name", "observation_dim", "error");
    FileWrite(file, InpRunId, status, InpModelFile, InpExpectedModelSha256,
-             InpVectorsFile, InpExpectedVectorsSha256, tested, mismatches,
+             g_actual_model_sha256, InpVectorsFile, InpExpectedVectorsSha256,
+             g_actual_vectors_sha256, tested, mismatches,
              (long)TerminalInfoInteger(TERMINAL_BUILD), input_name, output_name,
              InpObservationDim, error);
    FileClose(file);
@@ -36,6 +73,21 @@ void OnStart()
      {
       WriteResult("failed", 0, 0, "", "", "invalid parity inputs or missing SHA-256 values");
       Print("ForexAI ONNX parity: invalid parity inputs");
+      return;
+     }
+
+   g_actual_model_sha256 = FileSha256(InpModelFile);
+   g_actual_vectors_sha256 = FileSha256(InpVectorsFile);
+   string expected_model_hash = InpExpectedModelSha256;
+   string expected_vectors_hash = InpExpectedVectorsSha256;
+   StringToUpper(expected_model_hash);
+   StringToUpper(expected_vectors_hash);
+   if(g_actual_model_sha256 == "" || g_actual_vectors_sha256 == "" ||
+      g_actual_model_sha256 != expected_model_hash ||
+      g_actual_vectors_sha256 != expected_vectors_hash)
+     {
+      WriteResult("failed", 0, 0, "", "", "SHA-256 mismatch or unreadable parity artifact");
+      Print("ForexAI ONNX parity: model/vector file SHA-256 verification failed");
       return;
      }
 
