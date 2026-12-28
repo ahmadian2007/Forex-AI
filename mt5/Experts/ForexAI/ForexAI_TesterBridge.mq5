@@ -16,6 +16,7 @@ int g_log = INVALID_HANDLE;
 datetime g_last_bar = 0;
 long g_step = 0;
 double g_previous_equity = 0.0;
+double g_initial_balance = 0.0;
 string g_log_name = "";
 
 int OnInit()
@@ -40,13 +41,17 @@ int OnInit()
    }
    FileWrite(g_log,
       "schema_version","run_id","episode_id","step_id","event_time_unix",
-      "bid","ask","bar_open_unix","action","position_type","position_volume",
+      "bid","ask","bar_open_unix","obs_close_return_1bar","obs_spread_fraction",
+      "obs_position_state","obs_equity_return","action","position_type","position_volume",
       "balance","equity","reward_account","trade_retcode","deal_ticket");
    FileFlush(g_log);
 
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetTypeFillingBySymbol(_Symbol);
+   g_initial_balance = AccountInfoDouble(ACCOUNT_BALANCE);
    g_previous_equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   if(g_initial_balance <= 0.0)
+      return INIT_FAILED;
    PrintFormat("ForexAI: tester bridge started; run_id=%s symbol=%s", InpRunId, _Symbol);
    return INIT_SUCCEEDED;
 }
@@ -67,6 +72,21 @@ void OnTick()
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol, tick) || tick.bid <= 0.0 || tick.ask < tick.bid)
       return;
+
+   // Causal pre-action observation: completed-bar return, current spread,
+   // current position and current equity relative to initial balance.
+   double mid = (tick.bid + tick.ask) * 0.5;
+   double obs_close_return = close_1 / close_2 - 1.0;
+   double obs_spread_fraction = (tick.ask - tick.bid) / mid;
+   double equity_before = AccountInfoDouble(ACCOUNT_EQUITY);
+   int obs_position_state = 0;
+   if(PositionSelect(_Symbol))
+   {
+      long current_type = PositionGetInteger(POSITION_TYPE);
+      if(current_type == POSITION_TYPE_BUY) obs_position_state = 1;
+      else if(current_type == POSITION_TYPE_SELL) obs_position_state = -1;
+   }
+   double obs_equity_return = equity_before / g_initial_balance - 1.0;
 
    // Baseline policy: target long after a positive last-bar change; otherwise flat.
    // Actions: 0=hold/blocked, 1=target long, 3=target flat.
@@ -116,7 +136,9 @@ void OnTick()
    FileWrite(g_log,
       1, InpRunId, 0, g_step, (long)tick.time,
       DoubleToString(tick.bid, _Digits), DoubleToString(tick.ask, _Digits),
-      (long)bar_open, action, position_type,
+      (long)bar_open, DoubleToString(obs_close_return, 10),
+      DoubleToString(obs_spread_fraction, 10), obs_position_state,
+      DoubleToString(obs_equity_return, 10), action, position_type,
       DoubleToString(position_volume, 8), DoubleToString(balance, 2),
       DoubleToString(equity, 2), DoubleToString(reward, 8),
       retcode, (long)deal_ticket);

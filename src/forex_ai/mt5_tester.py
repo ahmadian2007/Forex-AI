@@ -21,7 +21,8 @@ from typing import Any
 SCHEMA_VERSION = 1
 TRANSITION_COLUMNS = (
     "schema_version", "run_id", "episode_id", "step_id",
-    "event_time_unix", "bid", "ask", "bar_open_unix", "action",
+    "event_time_unix", "bid", "ask", "bar_open_unix",
+    "obs_close_return_1bar", "obs_spread_fraction", "obs_position_state", "obs_equity_return", "action",
     "position_type", "position_volume", "balance", "equity",
     "reward_account", "trade_retcode", "deal_ticket",
 )
@@ -210,6 +211,10 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
                     "bid": float(raw["bid"]),
                     "ask": float(raw["ask"]),
                     "bar_open_unix": int(raw["bar_open_unix"]),
+                    "obs_close_return_1bar": float(raw["obs_close_return_1bar"]),
+                    "obs_spread_fraction": float(raw["obs_spread_fraction"]),
+                    "obs_position_state": int(raw["obs_position_state"]),
+                    "obs_equity_return": float(raw["obs_equity_return"]),
                     "action": int(raw["action"]),
                     "position_type": int(raw["position_type"]),
                     "position_volume": float(raw["position_volume"]),
@@ -234,11 +239,16 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
                 raise MT5TesterError(f"invalid action at row {expected_step + 2}")
             if row["position_type"] not in (-1, 0, 1):
                 raise MT5TesterError(f"invalid position type at row {expected_step + 2}")
-            numeric = ("bid", "ask", "position_volume", "balance", "equity", "reward_account")
+            numeric = ("bid", "ask", "obs_close_return_1bar", "obs_spread_fraction",
+                       "obs_equity_return", "position_volume", "balance", "equity", "reward_account")
             if not all(math.isfinite(row[key]) for key in numeric):
                 raise MT5TesterError(f"non-finite value at row {expected_step + 2}")
             if row["bid"] <= 0 or row["ask"] < row["bid"]:
                 raise MT5TesterError(f"invalid bid/ask at row {expected_step + 2}")
+            if row["obs_spread_fraction"] < 0 or row["obs_position_state"] not in (-1, 0, 1):
+                raise MT5TesterError(f"invalid observation state at row {expected_step + 2}")
+            if row["obs_spread_fraction"] < 0 or row["obs_position_state"] not in (-1, 0, 1):
+                raise MT5TesterError(f"invalid observation state at row {expected_step + 2}")
             if row["position_volume"] < 0 or row["balance"] < 0 or row["equity"] < 0:
                 raise MT5TesterError(f"negative account/position value at row {expected_step + 2}")
             rows.append(row)

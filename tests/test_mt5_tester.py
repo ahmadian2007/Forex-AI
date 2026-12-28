@@ -18,8 +18,8 @@ def config(run_id="poc-001"):
 
 def write_log(path, run_id="poc-001", rows=None, columns=TRANSITION_COLUMNS):
     rows = rows if rows is not None else [
-        [1, run_id, 0, 0, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 10009, 123],
-        [1, run_id, 0, 1, 1704067260, 1.1001, 1.1003, 1704067260, 3, -1, 0, 10001, 10001, 1, 10009, 124],
+        [1, run_id, 0, 0, 1704067200, 1.1, 1.1002, 1704067200, 0.0001, 0.0001818, 0, 0.0, 1, 0, 0.01, 10000, 10000, 0, 10009, 123],
+        [1, run_id, 0, 1, 1704067260, 1.1001, 1.1003, 1704067260, -0.0002, 0.0001818, 1, 0.0001, 3, -1, 0, 10001, 10001, 1, 10009, 124],
     ]
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream, delimiter="\t")
@@ -83,7 +83,7 @@ def test_ingestion_rejects_out_of_order_steps(tmp_path):
     folder = prepare_tester_run(config(), tmp_path / "runs")
     source = tmp_path / "bad.tsv"
     rows = [
-        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 0.0001, 0.00018, 0, 0.0, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
     ]
     write_log(source, rows=rows)
     with pytest.raises(MT5TesterError, match="non-sequential"):
@@ -94,8 +94,8 @@ def test_ingestion_rejects_backwards_timestamps(tmp_path):
     folder = prepare_tester_run(config(), tmp_path / "runs")
     source = tmp_path / "bad.tsv"
     rows = [
-        [1, "poc-001", 0, 0, 1704067260, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
-        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+        [1, "poc-001", 0, 0, 1704067260, 1.1, 1.1002, 1704067200, 0.0001, 0.00018, 0, 0.0, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
+        [1, "poc-001", 0, 1, 1704067200, 1.1, 1.1002, 1704067200, 0.0001, 0.00018, 0, 0.0, 1, 0, 0.01, 10000, 10000, 0, 0, 0],
     ]
     write_log(source, rows=rows)
     with pytest.raises(MT5TesterError, match="event time moved backwards"):
@@ -105,7 +105,7 @@ def test_ingestion_rejects_backwards_timestamps(tmp_path):
 def test_ingestion_rejects_nonfinite_values(tmp_path):
     folder = prepare_tester_run(config(), tmp_path / "runs")
     source = tmp_path / "bad.tsv"
-    rows = [[1, "poc-001", 0, 0, 1704067200, "nan", 1.1002, 1704067200, 1, 0, 0.01, 10000, 10000, 0, 0, 0]]
+    rows = [[1, "poc-001", 0, 0, 1704067200, 1.1, 1.1002, 1704067200, "nan", 0.00018, 0, 0.0, 1, 0, 0.01, 10000, 10000, 0, 0, 0]]
     write_log(source, rows=rows)
     with pytest.raises(MT5TesterError, match="non-finite"):
         ingest_transition_file(source, folder)

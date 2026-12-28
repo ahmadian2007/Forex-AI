@@ -40,7 +40,7 @@ Ingestion rejects mismatched run IDs, wrong schema, non-sequential steps, backwa
 
 ## Transition semantics and limitations
 
-Each row is one decision made on the first tick of a new bar. The baseline uses only the two most recently completed bar closes. `event_time_unix` is the MT5 tick event timestamp, not a quote-receive/availability timestamp. The reward is the change in account equity since the preceding logged decision, denominated in account currency. Action values are 0=hold/blocked, 1=target long, 3=target flat. Position type is -1=flat, 0=buy, 1=sell.
+Each row is one decision made on the first tick of a new bar. The baseline uses only the two most recently completed bar closes. The pre-action observation vector records the one-bar close return, current spread fraction, pre-action position state, and pre-action equity return relative to initial balance. `event_time_unix` is the MT5 tick event timestamp, not a quote-receive/availability timestamp. The reward is the change in account equity since the preceding logged decision, denominated in account currency. Action values are 0=hold/blocked, 1=target long, 3=target flat. Position type is -1=flat, 0=buy, 1=sell.
 
 This initial telemetry does not yet include a complete deal ledger, partial-fill reconstruction, swap attribution or independent reward recomputation from every deal. It is enough to test the bridge, causal observation timing, artifact transport and ingestion contract. Do not use it as an RL training dataset until those accounting and integrity checks are implemented.
 
