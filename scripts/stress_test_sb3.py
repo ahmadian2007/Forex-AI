@@ -12,6 +12,7 @@ import yaml
 from forex_ai.cost_stress import evaluate_sb3_cost_stress
 from forex_ai.data import load_quotes, sha256_file, verify_dataset_manifest
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+from forex_ai.training import validate_observation_schema
 
 
 def parse_scenario(value: str) -> dict:

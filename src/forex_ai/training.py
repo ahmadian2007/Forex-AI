@@ -20,6 +20,8 @@ from typing import Any
 
 import pandas as pd
 
+from .simulator import OBSERVATION_FEATURE_ORDER, OBSERVATION_SCHEMA_VERSION
+
 
 @dataclass(frozen=True)
 class DQNConfig:
@@ -45,6 +47,18 @@ def _version(distribution: str) -> str | None:
     except importlib.metadata.PackageNotFoundError:
         return None
 
+
+
+
+def validate_observation_schema(recorded_environment: dict, env: Any) -> None:
+    """Fail closed when a frozen model's feature/action contract differs."""
+    current = _environment_metadata(env)
+    for field in (
+        "observation_schema_version", "observation_feature_order",
+        "observation_size", "action_count",
+    ):
+        if recorded_environment.get(field) != current.get(field):
+            raise ValueError(f"model observation/action schema mismatch for {field}")
 
 def _git_revision() -> str | None:
     revision = os.environ.get("GITHUB_SHA")

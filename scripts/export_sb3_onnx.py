@@ -10,6 +10,7 @@ import yaml
 
 from forex_ai.data import load_quotes, verify_dataset_manifest
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+from forex_ai.training import validate_observation_schema
 from forex_ai.onnx_export import collect_validation_observations, export_sb3_policy_onnx
 
 
@@ -45,6 +46,7 @@ def main() -> None:
             raise ValueError(f"validation environment {key} differs from training metadata")
     quotes = load_quotes(args.validation_data)
     env = GymnasiumQuoteTradingEnv(quotes, **environment, random_start=False, episode_length=None)
+    validate_observation_schema(metadata.get("environment") or {}, env)
     if args.algorithm == "DQN":
         from stable_baselines3 import DQN as Algorithm
     elif args.algorithm == "QRDQN":

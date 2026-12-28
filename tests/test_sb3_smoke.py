@@ -114,6 +114,8 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     assert metadata["environment"]["observation_schema"][-2:] == [
         "realized_balance_return", "episode_remaining_fraction"
     ]
+    assert metadata["environment"]["observation_schema_version"] == 1
+    assert len(metadata["environment"]["observation_feature_order"]) == 6
     assert metadata["device"] == "cpu"
     assert "code_revision" in metadata
     import hashlib

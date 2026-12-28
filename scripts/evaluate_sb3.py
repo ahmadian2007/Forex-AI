@@ -12,6 +12,7 @@ import yaml
 from forex_ai.data import load_quotes, verify_dataset_manifest
 from forex_ai.evaluation_runner import evaluate_sb3_model
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+from forex_ai.training import validate_observation_schema
 
 
 def main() -> None:
@@ -82,6 +83,7 @@ def main() -> None:
         random_start=False,
         episode_length=None,
     )
+    validate_observation_schema(recorded, env)
     device = str(config_data["agent"].get("device", "auto"))
     if args.algorithm == "DQN":
         from stable_baselines3 import DQN as Algorithm

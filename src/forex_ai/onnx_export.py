@@ -77,6 +77,11 @@ def export_sb3_policy_onnx(
     model_sha = _sha256(artifact)
     if metadata.get("algorithm") != algorithm or metadata.get("model_sha256") != model_sha:
         raise ValueError("model algorithm/checksum does not match training metadata")
+    recorded_environment = metadata.get("environment") or {}
+    if recorded_environment.get("observation_schema_version") != OBSERVATION_SCHEMA_VERSION:
+        raise ValueError("model observation schema version does not match the current Forex-AI contract")
+    if recorded_environment.get("observation_feature_order") != list(OBSERVATION_FEATURE_ORDER):
+        raise ValueError("model observation feature order does not match the current Forex-AI contract")
     train_manifest = metadata.get("dataset_manifest") or {}
     validation_manifest = verify_dataset_manifest(validation_dataset_path, validation_manifest_path)
     validation_extra = validation_manifest.get("extra_metadata") or {}
