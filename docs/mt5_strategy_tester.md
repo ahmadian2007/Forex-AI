@@ -234,3 +234,6 @@ checks the configured server, account currency, leverage, demo mode and
 initial tester deposit. A broker profile does not currently discover broker
 commission schedules; these must be recorded and reconciled from account
 conditions and tester deal/report outputs.
+
+
+Before launch, the prepared .ini and .set input files are checksum-verified against the run manifest. When a broker profile is supplied, the configured lot size must be within the captured symbol minimum/maximum and align to its volume step; unsupported or missing volume metadata blocks preparation and launch.

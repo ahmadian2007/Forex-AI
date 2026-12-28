@@ -132,7 +132,11 @@ def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatc
         "symbol": cfg.symbol,
         "account": {"server": cfg.expected_server, "currency": cfg.currency,
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
-        "symbol_spec": {"name": cfg.symbol}, "terminal": {"build": 5500, "connected": True},
+        "symbol_spec": {
+            "name": cfg.symbol, "digits": 5, "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+        }, "terminal": {"build": 5500, "connected": True},
     }))
     folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     terminal = tmp_path / "terminal64.exe"
@@ -375,7 +379,11 @@ def test_prepare_binds_run_to_sanitized_broker_profile(tmp_path):
             "company": "WMMARKETS", "server": "WMMarkets-Demo",
             "currency": "USD", "leverage": 100, "trade_mode": 0,
         },
-        "symbol_spec": {"name": "EURUSD@", "digits": 5, "trade_contract_size": 100000.0},
+        "symbol_spec": {
+            "name": "EURUSD@", "digits": 5, "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+        },
         "terminal": {}, "privacy": {"account_login_included": False},
     }))
     cfg = MT5TesterConfig(
@@ -464,3 +472,64 @@ def test_tester_completion_accepts_utf16_html_report(tmp_path):
     result = verify_tester_completion(folder, report, marker)
     assert result["status"] == "tester_completed"
     assert (folder / "tester_report.htm").read_bytes() == report.read_bytes()
+
+
+def test_prepare_broker_profile_enforces_volume_minimum_and_step(tmp_path):
+    profile = tmp_path / "profile-volume.json"
+    payload = {
+        "schema_version": 1,
+        "symbol": "EURUSD@",
+        "account": {
+            "server": "WMMarkets-Demo", "currency": "USD",
+            "leverage": 100, "trade_mode": 0,
+        },
+        "symbol_spec": {
+            "name": "EURUSD@", "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.1, "volume_max": 10.0, "volume_step": 0.1,
+        },
+    }
+    profile.write_text(json.dumps(payload))
+    cfg = MT5TesterConfig(
+        run_id="volume-min", symbol="EURUSD@", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05", lots=0.01,
+    )
+    with pytest.raises(MT5TesterError, match="outside broker volume limits"):
+        prepare_tester_run(cfg, tmp_path / "runs-min", broker_profile_path=profile)
+
+    payload["symbol_spec"]["volume_min"] = 0.01
+    payload["symbol_spec"]["volume_step"] = 0.01
+    profile.write_text(json.dumps(payload))
+    cfg = MT5TesterConfig(
+        run_id="volume-step", symbol="EURUSD@", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05", lots=0.015,
+    )
+    with pytest.raises(MT5TesterError, match="do not align"):
+        prepare_tester_run(cfg, tmp_path / "runs-step", broker_profile_path=profile)
+
+
+def test_run_terminal_rejects_modified_prepared_inputs(tmp_path, monkeypatch):
+    import forex_ai.mt5_tester as tester
+
+    cfg = config("modified-input")
+    broker = tmp_path / "broker_profile.json"
+    broker.write_text(json.dumps({
+        "schema_version": 1, "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "symbol": cfg.symbol,
+        "account": {"server": cfg.expected_server, "currency": cfg.currency,
+                    "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
+        "symbol_spec": {
+            "name": cfg.symbol, "point": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
+        },
+        "terminal": {"build": 5500, "connected": True},
+    }))
+    folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
+    (folder / "expert_inputs.set").write_text("InpLots=99.0\n")
+    terminal = tmp_path / "terminal64.exe"
+    terminal.write_bytes(b"fake terminal")
+    profile = tmp_path / "MQL5" / "Profiles" / "Tester"
+    monkeypatch.setattr(tester.sys, "platform", "win32")
+    with pytest.raises(MT5TesterError, match="checksum"):
+        run_terminal(terminal, folder, profile)

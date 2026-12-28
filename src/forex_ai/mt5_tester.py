@@ -126,6 +126,32 @@ def _append_event(path: Path, event: str, **fields: Any) -> None:
         stream.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
 
 
+
+
+def _validate_broker_volume(lots: float, symbol_spec: dict[str, Any]) -> None:
+    """Fail closed unless lots obey the captured MT5 symbol volume grid."""
+    required = ("point", "trade_contract_size", "trade_tick_size",
+                "volume_min", "volume_max", "volume_step")
+    for field in required:
+        value = symbol_spec.get(field)
+        if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise MT5TesterError(f"broker symbol profile has invalid or missing {field}")
+    minimum = float(symbol_spec["volume_min"])
+    maximum = float(symbol_spec["volume_max"])
+    step = float(symbol_spec["volume_step"])
+    if maximum < minimum:
+        raise MT5TesterError("broker symbol profile volume_max is below volume_min")
+    tolerance = max(1e-10, step * 1e-8)
+    if lots < minimum - tolerance or lots > maximum + tolerance:
+        raise MT5TesterError(
+            f"requested lots {lots} are outside broker volume limits [{minimum}, {maximum}]"
+        )
+    step_count = (lots - minimum) / step
+    if not math.isclose(step_count, round(step_count), rel_tol=0.0, abs_tol=1e-8):
+        raise MT5TesterError(
+            f"requested lots {lots} do not align with broker volume_step {step} from minimum {minimum}"
+        )
+
 def prepare_tester_run(
     config: MT5TesterConfig, output_root: str | Path,
     *, broker_profile_path: str | Path | None = None,
@@ -158,6 +184,7 @@ def prepare_tester_run(
             raise MT5TesterError("broker profile leverage does not match tester leverage")
         if account.get("trade_mode") != 0:
             raise MT5TesterError("broker profile must identify a demo account")
+        _validate_broker_volume(config.lots, symbol_spec)
     root = Path(output_root)
     root.mkdir(parents=True, exist_ok=True)
     run_dir = root / config.run_id
@@ -238,6 +265,9 @@ def prepare_tester_run(
         "InpRequireDemo=true\n",
         encoding="ascii",
     )
+    manifest["artifacts"]["tester.ini"] = sha256_file(run_dir / "tester.ini")
+    manifest["artifacts"]["expert_inputs.set"] = sha256_file(run_dir / "expert_inputs.set")
+    _json_write(run_dir / "manifest.json", manifest)
     _append_event(run_dir / "events.jsonl", "run_prepared",
                   run_id=config.run_id, config_sha256=sha256_file(run_dir / "manifest.json"),
                   tester_ini_sha256=sha256_file(run_dir / "tester.ini"),
@@ -276,6 +306,11 @@ def run_terminal(
     if not ini.is_file() or not source_set.is_file():
         raise MT5TesterError("tester.ini or expert_inputs.set is missing from the run directory")
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    artifacts = manifest.get("artifacts") or {}
+    for artifact_name, artifact_path in (("tester.ini", ini), ("expert_inputs.set", source_set)):
+        expected_sha = artifacts.get(artifact_name)
+        if not expected_sha or sha256_file(artifact_path) != expected_sha:
+            raise MT5TesterError(f"prepared MT5 input checksum is missing or changed: {artifact_name}")
     run_id = manifest["run_id"]
     broker_profile = manifest.get("broker_profile")
     profile_file = folder / "broker_profile.json"
@@ -300,6 +335,7 @@ def run_terminal(
         raise MT5TesterError("broker profile leverage does not match tester configuration")
     if account.get("trade_mode") != 0:
         raise MT5TesterError("tester launch is restricted to the verified demo account profile")
+    _validate_broker_volume(float(config.get("lots", 0.0)), symbol_spec)
     terminal_profile = profile_data.get("terminal") or {}
     if terminal_profile.get("connected") is not True or not isinstance(terminal_profile.get("build"), int):
         raise MT5TesterError("broker profile lacks connected terminal/build evidence")
