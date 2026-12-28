@@ -10,6 +10,11 @@
 input string InpRunId = "manual-run";
 input double InpLots = 0.01;
 input ulong InpMagic = 62026001;
+input string InpExpectedServer = "WMMarkets-Demo";
+input string InpExpectedCurrency = "USD";
+input long InpExpectedLeverage = 100;
+input double InpExpectedDeposit = 10000.0;
+input bool InpRequireDemo = true;
 
 CTrade trade;
 int g_log = INVALID_HANDLE;
@@ -37,8 +42,37 @@ int OnInit()
       Print("ForexAI: invalid InpRunId");
       return INIT_PARAMETERS_INCORRECT;
    }
-   if(InpLots <= 0.0 || InpMagic == 0)
+   if(InpLots <= 0.0 || InpMagic == 0 || InpExpectedLeverage <= 0 ||
+      InpExpectedDeposit <= 0.0 || StringLen(InpExpectedServer) == 0)
       return INIT_PARAMETERS_INCORRECT;
+
+   string actual_server = AccountInfoString(ACCOUNT_SERVER);
+   string actual_currency = AccountInfoString(ACCOUNT_CURRENCY);
+   long actual_leverage = AccountInfoInteger(ACCOUNT_LEVERAGE);
+   long actual_trade_mode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   double actual_balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   if(actual_server != InpExpectedServer)
+   {
+      PrintFormat("ForexAI: server mismatch; expected=%s actual=%s", InpExpectedServer, actual_server);
+      return INIT_FAILED;
+   }
+   if(actual_currency != InpExpectedCurrency || actual_leverage != InpExpectedLeverage)
+   {
+      PrintFormat("ForexAI: currency/leverage mismatch; currency=%s leverage=%d",
+                  actual_currency, actual_leverage);
+      return INIT_FAILED;
+   }
+   if(InpRequireDemo && actual_trade_mode != ACCOUNT_TRADE_MODE_DEMO)
+   {
+      Print("ForexAI: refusing non-demo account in tester bridge.");
+      return INIT_FAILED;
+   }
+   if(MathAbs(actual_balance - InpExpectedDeposit) > 0.01)
+   {
+      PrintFormat("ForexAI: tester deposit mismatch; expected=%.2f actual=%.2f",
+                  InpExpectedDeposit, actual_balance);
+      return INIT_FAILED;
+   }
 
    FolderCreate("ForexAI");
    g_log_name = "ForexAI\\" + InpRunId + "_transitions.tsv";
@@ -229,11 +263,16 @@ double OnTester()
       string payload = StringFormat(
          "{\"schema_version\":1,\"status\":\"tester_completed\","
          "\"run_id\":\"%s\",\"symbol\":\"%s\","
+         "\"server\":\"%s\",\"currency\":\"%s\",\"leverage\":%I64d,"
+         "\"trade_mode\":%d,\"initial_deposit\":%.2f,"
          "\"period_seconds\":%d,\"steps\":%I64d,"
          "\"deals_logged\":%I64d,\"tester_deals\":%.0f,\"first_tick_time\":%I64d,"
          "\"last_tick_time\":%I64d,\"tester_profit\":%.10f}",
-         InpRunId, _Symbol, PeriodSeconds(_Period), g_step, g_deals_count,
-         tester_deals, g_first_tick_time, g_last_tick_time, tester_profit);
+         InpRunId, _Symbol, AccountInfoString(ACCOUNT_SERVER),
+         AccountInfoString(ACCOUNT_CURRENCY), AccountInfoInteger(ACCOUNT_LEVERAGE),
+         AccountInfoInteger(ACCOUNT_TRADE_MODE), TesterStatistics(STAT_INITIAL_DEPOSIT),
+         PeriodSeconds(_Period), g_step, g_deals_count, tester_deals,
+         g_first_tick_time, g_last_tick_time, tester_profit);
       FileWriteString(marker, payload);
       FileFlush(marker);
       FileClose(marker);

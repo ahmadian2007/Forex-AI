@@ -64,6 +64,7 @@ class MT5TesterConfig:
     model: int = 4  # MT5: every tick based on real ticks
     lots: float = 0.01
     magic: int = 62026001
+    expected_server: str = "WMMarkets-Demo"
 
     def validate(self) -> None:
         if not _RUN_ID.fullmatch(self.run_id):
@@ -84,6 +85,8 @@ class MT5TesterConfig:
             raise MT5TesterError("lots must be finite and positive")
         if not isinstance(self.magic, int) or self.magic <= 0 or self.magic > 2**64 - 1:
             raise MT5TesterError("magic must be a positive unsigned 64-bit integer")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", self.expected_server):
+            raise MT5TesterError("expected_server must be a non-empty MT5 server name")
         if not re.fullmatch(r"[A-Z]{3}", self.currency):
             raise MT5TesterError("currency must be a three-letter uppercase code")
         if not _LEVERAGE.fullmatch(self.leverage):
@@ -123,9 +126,38 @@ def _append_event(path: Path, event: str, **fields: Any) -> None:
         stream.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
 
 
-def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path:
+def prepare_tester_run(
+    config: MT5TesterConfig, output_root: str | Path,
+    *, broker_profile_path: str | Path | None = None,
+) -> Path:
     """Create a new immutable run directory and an MT5 terminal .ini template."""
     config.validate()
+    profile_data = None
+    profile_bytes = None
+    if broker_profile_path is not None:
+        profile_file = Path(broker_profile_path)
+        if not profile_file.is_file():
+            raise MT5TesterError(f"broker profile does not exist: {profile_file}")
+        profile_bytes = profile_file.read_bytes()
+        try:
+            profile_data = json.loads(profile_bytes)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise MT5TesterError("broker profile is not valid JSON") from exc
+        account = profile_data.get("account") or {}
+        symbol_spec = profile_data.get("symbol_spec") or {}
+        expected_leverage = int(config.leverage.split(":")[1])
+        if profile_data.get("schema_version") != 1:
+            raise MT5TesterError("unsupported broker profile schema")
+        if profile_data.get("symbol") != config.symbol or symbol_spec.get("name") != config.symbol:
+            raise MT5TesterError("broker profile symbol does not match the exact configured symbol")
+        if account.get("server") != config.expected_server:
+            raise MT5TesterError("broker profile server does not match expected_server")
+        if account.get("currency") != config.currency:
+            raise MT5TesterError("broker profile currency does not match tester currency")
+        if account.get("leverage") != expected_leverage:
+            raise MT5TesterError("broker profile leverage does not match tester leverage")
+        if account.get("trade_mode") != 0:
+            raise MT5TesterError("broker profile must identify a demo account")
     root = Path(output_root)
     root.mkdir(parents=True, exist_ok=True)
     run_dir = root / config.run_id
@@ -146,6 +178,16 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
             else None
         ),
         "config": asdict(config),
+        "broker_profile": (
+            None if profile_data is None else {
+                "file_name": "broker_profile.json",
+                "sha256": hashlib.sha256(profile_bytes).hexdigest(),
+                "captured_at_utc": profile_data.get("captured_at_utc"),
+                "account": profile_data.get("account"),
+                "symbol_spec": profile_data.get("symbol_spec"),
+                "terminal": profile_data.get("terminal"),
+            }
+        ),
         "artifacts": {},
         "notes": [
             "No terminal run is implied by preparation.",
@@ -155,6 +197,8 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
         ],
     }
     _json_write(run_dir / "manifest.json", manifest)
+    if profile_bytes is not None:
+        (run_dir / "broker_profile.json").write_bytes(profile_bytes)
     ini = [
         "[Common]",
         "ShutdownTerminal=1",
@@ -183,7 +227,12 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
     (run_dir / "expert_inputs.set").write_text(
         f"InpRunId={config.run_id}\n"
         f"InpLots={config.lots:.8f}\n"
-        f"InpMagic={config.magic}\n",
+        f"InpMagic={config.magic}\n"
+        f"InpExpectedServer={config.expected_server}\n"
+        f"InpExpectedCurrency={config.currency}\n"
+        f"InpExpectedLeverage={int(config.leverage.split(':')[1])}\n"
+        f"InpExpectedDeposit={config.deposit:.2f}\n"
+        "InpRequireDemo=true\n",
         encoding="ascii",
     )
     _append_event(run_dir / "events.jsonl", "run_prepared",
@@ -307,6 +356,19 @@ def verify_tester_completion(
         raise MT5TesterError("EA completion marker run_id does not match manifest")
     if marker.get("symbol") != config.get("symbol"):
         raise MT5TesterError("EA completion symbol does not match requested symbol")
+    if marker.get("server") != config.get("expected_server"):
+        raise MT5TesterError("EA completion server does not match expected_server")
+    if marker.get("currency") != config.get("currency"):
+        raise MT5TesterError("EA completion currency does not match tester currency")
+    if marker.get("leverage") != int(config.get("leverage", "1:0").split(":")[1]):
+        raise MT5TesterError("EA completion leverage does not match tester leverage")
+    if marker.get("trade_mode") != 0:
+        raise MT5TesterError("EA completion does not confirm a demo account")
+    if not isinstance(marker.get("initial_deposit"), (int, float)) or not math.isclose(
+        float(marker["initial_deposit"]), float(config.get("deposit", 0)),
+        rel_tol=1e-8, abs_tol=0.01,
+    ):
+        raise MT5TesterError("EA completion initial deposit does not match tester config")
     if marker.get("period_seconds") != _TIMEFRAME_SECONDS.get(config.get("timeframe")):
         raise MT5TesterError("EA completion timeframe does not match requested timeframe")
     for field in ("steps", "deals_logged", "tester_deals", "first_tick_time", "last_tick_time"):
@@ -345,6 +407,9 @@ def verify_tester_completion(
         "deals_logged": marker["deals_logged"], "tester_deals": marker["tester_deals"],
         "first_tick_time": marker["first_tick_time"], "last_tick_time": marker["last_tick_time"],
         "tester_profit": float(marker["tester_profit"]),
+        "server": marker["server"], "currency": marker["currency"],
+        "leverage": marker["leverage"], "trade_mode": marker["trade_mode"],
+        "initial_deposit": float(marker["initial_deposit"]),
         "completion_marker_sha256": sha256_file(marker_copy),
         "report_file_name": report_file.name, "report_sha256": sha256_file(report_copy),
         "report_size_bytes": report_copy.stat().st_size,

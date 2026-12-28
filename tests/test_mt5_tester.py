@@ -238,7 +238,7 @@ def test_tester_completion_requires_terminal_exit_marker_and_html_report(tmp_pat
     completion.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "complete-001", "symbol": "EURUSD@",
-        "period_seconds": 60, "steps": 50, "deals_logged": 2, "tester_deals": 2,
+        "period_seconds": 60, "steps": 50, "deals_logged": 2, "tester_deals": 2, "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100, "trade_mode": 0, "initial_deposit": 10000.0,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 1.25,
     }))
@@ -261,7 +261,7 @@ def test_tester_completion_rejects_missing_marker_wrong_symbol_and_bad_report(tm
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "poc-001", "symbol": "EURUSD@", "period_seconds": 60,
-        "steps": 10, "deals_logged": 0, "tester_deals": 0, "tester_deals": 0, "first_tick_time": 1704067200,
+        "steps": 10, "deals_logged": 0, "tester_deals": 0, "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100, "trade_mode": 0, "initial_deposit": 10000.0, "tester_deals": 0, "first_tick_time": 1704067200,
         "last_tick_time": 1704067260, "tester_profit": 0.0,
     }))
     report = tmp_path / "report.htm"
@@ -289,7 +289,7 @@ def test_finalize_requires_all_artifacts_and_reconciles_counts(tmp_path):
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "final-001", "symbol": "EURUSD", "period_seconds": 60,
-        "steps": 2, "deals_logged": 2, "tester_deals": 2, "tester_deals": 2,
+        "steps": 2, "deals_logged": 2, "tester_deals": 2, "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100, "trade_mode": 0, "initial_deposit": 10000.0, "tester_deals": 2,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 1.25,
     }))
@@ -322,7 +322,7 @@ def test_finalize_rejects_mismatched_deal_count(tmp_path):
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "final-002", "symbol": "EURUSD", "period_seconds": 60,
-        "steps": 2, "deals_logged": 1, "tester_deals": 1, "tester_deals": 1,
+        "steps": 2, "deals_logged": 1, "tester_deals": 1, "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100, "trade_mode": 0, "initial_deposit": 10000.0, "tester_deals": 1,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 0.0,
     }))
@@ -337,3 +337,54 @@ def test_finalize_rejects_mismatched_deal_count(tmp_path):
     ingest_deal_file(deals, folder)
     with pytest.raises(MT5TesterError, match="deal count differs"):
         finalize_tester_run(folder)
+
+
+def test_prepare_binds_run_to_sanitized_broker_profile(tmp_path):
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps({
+        "schema_version": 1, "captured_at_utc": "2026-12-29T00:00:00+00:00",
+        "symbol": "EURUSD@", "account": {
+            "company": "WMMARKETS", "server": "WMMarkets-Demo",
+            "currency": "USD", "leverage": 100, "trade_mode": 0,
+        },
+        "symbol_spec": {"name": "EURUSD@", "digits": 5, "trade_contract_size": 100000.0},
+        "terminal": {}, "privacy": {"account_login_included": False},
+    }))
+    cfg = MT5TesterConfig(
+        run_id="profile-001", symbol="EURUSD@", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05",
+    )
+    folder = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=profile)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["broker_profile"]["account"]["server"] == "WMMarkets-Demo"
+    assert len(manifest["broker_profile"]["sha256"]) == 64
+    assert (folder / "broker_profile.json").exists()
+    inputs = (folder / "expert_inputs.set").read_text()
+    assert "InpExpectedServer=WMMarkets-Demo" in inputs
+    assert "InpExpectedLeverage=100" in inputs
+    assert "InpRequireDemo=true" in inputs
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"server": "Other-Demo"}, "server"),
+    ({"currency": "EUR"}, "currency"),
+    ({"leverage": 50}, "leverage"),
+    ({"trade_mode": 2}, "demo"),
+])
+def test_prepare_rejects_broker_profile_mismatch(tmp_path, changes, message):
+    profile = tmp_path / "profile.json"
+    account = {
+        "company": "WMMARKETS", "server": "WMMarkets-Demo",
+        "currency": "USD", "leverage": 100, "trade_mode": 0,
+    }
+    account.update(changes)
+    profile.write_text(json.dumps({
+        "schema_version": 1, "symbol": "EURUSD@",
+        "account": account, "symbol_spec": {"name": "EURUSD@"}
+    }))
+    cfg = MT5TesterConfig(
+        run_id="profile-bad", symbol="EURUSD@", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05",
+    )
+    with pytest.raises(MT5TesterError, match=message):
+        prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=profile)

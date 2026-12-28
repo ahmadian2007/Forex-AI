@@ -178,3 +178,22 @@ exit, OnTester marker, HTML report, transition count, and deal count against
 MT5 STAT_DEALS. Use scripts/ingest_mt5_tester.py with explicit paths for the
 report and the three files copied from the tester-agent sandbox. The completion
 marker and HTML report are copied into the immutable run folder and checksummed.
+
+
+## Broker profile capture and fail-closed tester binding
+
+Before a broker-specific test, capture the logged-in terminal profile with
+scripts/capture_mt5_profile.py, passing the exact symbol spelling. The capture
+is read-only and excludes account login, client name, and credentials. It
+records server, company, account currency/leverage/mode, terminal build, and
+symbol contract/tick/volume/execution/swap properties. The run-preparation
+script can bind this profile to its manifest and refuses a mismatch in exact
+symbol, server, currency, leverage, or demo-account mode.
+
+The EA also checks the configured server, currency, leverage, initial tester
+deposit, and demo mode during OnInit, then records actual server/currency/
+leverage/trade mode/deposit in the OnTester completion marker. Python verifies
+those values before accepting the report. The default expected server is
+WMMarkets-Demo; account currency, leverage, contract size, tick values, volume
+limits and other symbol conditions must come from the captured profile rather
+than assumptions.

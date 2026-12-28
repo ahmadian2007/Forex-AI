@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from forex_ai.brokers.mt5 import MT5ReadOnlyClient, MT5UnavailableError
+from forex_ai.brokers.mt5 import MT5ReadOnlyClient, MT5RequestError, MT5UnavailableError
 
 
 class FakeMT5:
@@ -183,6 +183,6 @@ def test_environment_profile_rejects_missing_execution_metadata():
 
     client = MT5ReadOnlyClient(IncompleteMT5())
     client.connect()
-    with pytest.raises(Exception, match="missing required fields"):
+    with pytest.raises(MT5RequestError, match="missing required fields"):
         client.environment_profile("EURUSD@")
     client.close()

@@ -18,6 +18,8 @@ def main() -> None:
     parser.add_argument("--leverage", default="1:100")
     parser.add_argument("--lots", type=float, default=0.01)
     parser.add_argument("--magic", type=int, default=62026001)
+    parser.add_argument("--expected-server", default="WMMarkets-Demo")
+    parser.add_argument("--broker-profile", help="Sanitized profile from capture_mt5_profile.py")
     parser.add_argument("--output", default="runs/mt5")
     parser.add_argument("--launch", action="store_true", help="install the .set file and launch MT5")
     parser.add_argument("--terminal", help="path to terminal64.exe; required with --launch")
@@ -32,8 +34,9 @@ def main() -> None:
         run_id=args.run_id, symbol=args.symbol, timeframe=args.timeframe,
         start_date=args.start, end_date=args.end, deposit=args.deposit,
         currency=args.currency, leverage=args.leverage, lots=args.lots, magic=args.magic,
+        expected_server=args.expected_server,
     )
-    folder = prepare_tester_run(config, args.output)
+    folder = prepare_tester_run(config, args.output, broker_profile_path=args.broker_profile)
     print(f"Prepared MT5 tester run: {folder}")
     if args.launch:
         return_code = run_terminal(args.terminal, folder, args.tester_profile_dir,
