@@ -111,3 +111,22 @@ def write_parquet_dataset(
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest_path
+
+
+def verify_dataset_manifest(
+    data_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, Any]:
+    """Verify that a dataset file matches its provenance manifest checksum."""
+    data_file = Path(data_path)
+    manifest_file = Path(manifest_path)
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    expected = manifest.get("sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        raise ValueError("manifest has no valid SHA-256 checksum")
+    actual = _sha256(data_file)
+    if actual.lower() != expected.lower():
+        raise ValueError("dataset checksum does not match manifest")
+    if manifest.get("file_name") != data_file.name:
+        raise ValueError("dataset filename does not match manifest")
+    return manifest
