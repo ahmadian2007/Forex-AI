@@ -97,6 +97,8 @@ def _environment_metadata(env: Any) -> dict:
         "spread_min_price": None if spread is None else float(spread.min()),
         "spread_median_price": None if spread is None else float(spread.median()),
         "spread_max_price": None if spread is None else float(spread.max()),
+        "observation_schema_version": OBSERVATION_SCHEMA_VERSION,
+        "observation_feature_order": list(OBSERVATION_FEATURE_ORDER),
         "quote_start_utc": (
             None if quotes is None or len(quotes) == 0
             else pd.Timestamp(quotes["timestamp"].iloc[0]).isoformat()
