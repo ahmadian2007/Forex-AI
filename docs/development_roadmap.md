@@ -49,7 +49,7 @@
 ## Phase 5 — MT5 demo / paper trading
 - [x] Isolated read-only MT5 terminal adapter with injectable API and mocked tests.
 - [x] Document MT5 Strategy Tester as the proposed historical execution engine and iterative Python/MQL5 RL bridge.
-- [x] Add a deterministic tester-only MQL5 EA, run manifest/event log, tester.ini/set-file preparation, and strict transition TSV ingestion with hashes and validation tests.
+- [x] Add a deterministic tester-only MQL5 EA with causal pre-action observations, a hard Strategy Tester-only guard, run manifest/event log, Windows launch/input installation helper, and strict transition TSV ingestion with hashes and validation tests.
 - [ ] Compile the EA in the target MetaEditor build and execute a real-tick Strategy Tester pass; verify tester report, journal, telemetry and repeatability.
 - [ ] Extend telemetry to a complete deal ledger, reward recomputation, costs/swap attribution and terminal/build/broker provenance before training agents on tester output.
 - [ ] Add a broker-neutral interface and normalized symbol/account metadata model.

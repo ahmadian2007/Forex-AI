@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 
-from forex_ai.mt5_tester import MT5TesterConfig, prepare_tester_run
+from forex_ai.mt5_tester import MT5TesterConfig, prepare_tester_run, run_terminal
 
 
 def main() -> None:
@@ -18,6 +18,10 @@ def main() -> None:
     parser.add_argument("--leverage", default="1:100")
     parser.add_argument("--lots", type=float, default=0.01)
     parser.add_argument("--output", default="runs/mt5")
+    parser.add_argument("--launch", action="store_true", help="install the .set file and launch MT5")
+    parser.add_argument("--terminal", help="path to terminal64.exe; required with --launch")
+    parser.add_argument("--tester-profile-dir", help="terminal MQL5/Profiles/Tester folder; required with --launch")
+    parser.add_argument("--timeout-seconds", type=float, default=3600)
     args = parser.parse_args()
     config = MT5TesterConfig(
         run_id=args.run_id, symbol=args.symbol, timeframe=args.timeframe,
@@ -26,7 +30,14 @@ def main() -> None:
     )
     folder = prepare_tester_run(config, args.output)
     print(f"Prepared MT5 tester run: {folder}")
-    print("No Strategy Tester run has been launched.")
+    if args.launch:
+        if not args.terminal or not args.tester_profile_dir:
+            parser.error("--launch requires --terminal and --tester-profile-dir")
+        return_code = run_terminal(args.terminal, folder, args.tester_profile_dir,
+                                   timeout_seconds=args.timeout_seconds)
+        print(f"MT5 terminal exited with code {return_code}")
+    else:
+        print("No Strategy Tester run has been launched.")
 
 
 if __name__ == "__main__":

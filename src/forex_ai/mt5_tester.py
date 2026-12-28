@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import sys
 from typing import Any
 
@@ -77,6 +78,21 @@ class MT5TesterConfig:
             raise MT5TesterError("invalid Expert path")
 
 
+def _git_revision() -> str | None:
+    revision = os.environ.get("FOREX_AI_GIT_SHA") or os.environ.get("GITHUB_SHA")
+    if revision:
+        return revision
+    repository_root = Path(__file__).resolve().parents[2]
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=repository_root,
+            check=True, capture_output=True, text=True,
+        )
+        return result.stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def _json_write(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -107,7 +123,12 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
         "run_id": config.run_id,
         "status": "prepared",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_revision": os.environ.get("FOREX_AI_GIT_SHA"),
+        "source_revision": _git_revision(),
+        "ea_source_sha256": (
+            sha256_file(Path(__file__).resolve().parents[2] / "mt5/Experts/ForexAI/ForexAI_TesterBridge.mq5")
+            if (Path(__file__).resolve().parents[2] / "mt5/Experts/ForexAI/ForexAI_TesterBridge.mq5").is_file()
+            else None
+        ),
         "config": asdict(config),
         "artifacts": {},
         "notes": [
@@ -152,7 +173,8 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
                   run_id=config.run_id, config_sha256=sha256_file(run_dir / "manifest.json"),
                   tester_ini_sha256=sha256_file(run_dir / "tester.ini"),
                   expert_inputs_sha256=sha256_file(run_dir / "expert_inputs.set"),
-                  source_revision=manifest["source_revision"])
+                  source_revision=manifest["source_revision"],
+                  ea_source_sha256=manifest["ea_source_sha256"])
     return run_dir
 
 
@@ -164,21 +186,57 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
-def launch_terminal(terminal_path: str | Path, run_dir: str | Path) -> int:
-    """Launch a prepared tester .ini on Windows; does not wait for completion."""
+def run_terminal(
+    terminal_path: str | Path,
+    run_dir: str | Path,
+    tester_profile_dir: str | Path,
+    *,
+    timeout_seconds: float = 3600,
+) -> int:
+    """Install this run's immutable .set inputs, launch MT5, and record its exit."""
     if sys.platform != "win32":
         raise MT5TesterError("MT5 terminal automation requires Windows")
+    if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise MT5TesterError("timeout_seconds must be finite and positive")
     terminal = Path(terminal_path)
     folder = Path(run_dir)
     ini = folder / "tester.ini"
+    source_set = folder / "expert_inputs.set"
     if not terminal.is_file():
         raise MT5TesterError(f"MT5 terminal executable not found: {terminal}")
-    if not ini.is_file():
-        raise MT5TesterError(f"tester.ini not found: {ini}")
+    if not ini.is_file() or not source_set.is_file():
+        raise MT5TesterError("tester.ini or expert_inputs.set is missing from the run directory")
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    run_id = manifest["run_id"]
+    profile = Path(tester_profile_dir)
+    profile.mkdir(parents=True, exist_ok=True)
+    installed_set = profile / f"{run_id}.set"
+    if installed_set.exists():
+        raise MT5TesterError(f"refusing to overwrite existing tester input file: {installed_set}")
+    shutil.copy2(source_set, installed_set)
+    _append_event(folder / "events.jsonl", "tester_inputs_installed",
+                  path=str(installed_set), sha256=sha256_file(installed_set))
+
     process = subprocess.Popen([str(terminal), f"/config:{ini}"], cwd=str(terminal.parent))
     _append_event(folder / "events.jsonl", "terminal_launched",
-                  pid=process.pid, terminal=str(terminal))
-    return process.pid
+                  pid=process.pid, terminal=str(terminal), timeout_seconds=timeout_seconds)
+    try:
+        return_code = process.wait(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired as exc:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        _append_event(folder / "events.jsonl", "terminal_timed_out",
+                      pid=process.pid, timeout_seconds=timeout_seconds)
+        raise MT5TesterError("MT5 terminal did not exit before the configured timeout") from exc
+    _append_event(folder / "events.jsonl", "terminal_exited",
+                  pid=process.pid, return_code=return_code)
+    if return_code != 0:
+        raise MT5TesterError(f"MT5 terminal exited with return code {return_code}")
+    return return_code
 
 
 def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str, Any]:

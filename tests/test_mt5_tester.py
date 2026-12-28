@@ -5,7 +5,7 @@ import pytest
 
 from forex_ai.mt5_tester import (
     MT5TesterConfig, MT5TesterError, TRANSITION_COLUMNS,
-    ingest_transition_file, prepare_tester_run,
+    ingest_transition_file, prepare_tester_run, run_terminal,
 )
 
 
@@ -117,3 +117,40 @@ def test_ingestion_rejects_empty_file(tmp_path):
     write_log(source, rows=[])
     with pytest.raises(MT5TesterError, match="no decision rows"):
         ingest_transition_file(source, folder)
+
+
+
+def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatch):
+    import forex_ai.mt5_tester as tester
+
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    terminal = tmp_path / "terminal64.exe"
+    terminal.write_bytes(b"fake terminal")
+    profile = tmp_path / "MQL5" / "Profiles" / "Tester"
+
+    class FakeProcess:
+        pid = 12345
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr(tester.sys, "platform", "win32")
+    monkeypatch.setattr(tester.subprocess, "Popen", lambda *args, **kwargs: FakeProcess())
+    assert run_terminal(terminal, folder, profile) == 0
+    assert (profile / "poc-001.set").read_text() == (folder / "expert_inputs.set").read_text()
+    events = [json.loads(line)["event"] for line in (folder / "events.jsonl").read_text().splitlines()]
+    assert events[-3:] == ["tester_inputs_installed", "terminal_launched", "terminal_exited"]
+
+
+def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
+    import forex_ai.mt5_tester as tester
+
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    terminal = tmp_path / "terminal64.exe"
+    terminal.write_bytes(b"fake terminal")
+    profile = tmp_path / "MQL5" / "Profiles" / "Tester"
+    profile.mkdir(parents=True)
+    (profile / "poc-001.set").write_text("existing")
+    monkeypatch.setattr(tester.sys, "platform", "win32")
+    with pytest.raises(MT5TesterError, match="refusing to overwrite"):
+        run_terminal(terminal, folder, profile)

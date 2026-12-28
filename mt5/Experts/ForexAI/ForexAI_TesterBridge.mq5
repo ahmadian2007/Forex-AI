@@ -21,6 +21,11 @@ string g_log_name = "";
 
 int OnInit()
 {
+   if(!MQLInfoInteger(MQL_TESTER))
+   {
+      Print("ForexAI bridge is tester-only; refusing to run outside Strategy Tester.");
+      return INIT_FAILED;
+   }
    if(StringLen(InpRunId) < 1 || StringLen(InpRunId) > 80 ||
       StringFind(InpRunId, "..") >= 0 || StringFind(InpRunId, "/") >= 0 ||
       StringFind(InpRunId, "\\") >= 0)
