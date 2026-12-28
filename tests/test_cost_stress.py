@@ -90,7 +90,7 @@ def test_cost_stress_binds_each_scenario_to_validation_manifest(tmp_path):
     )
     report = json.loads(report_path.read_text())
     scenario = report["scenarios"][0]
-    evaluation = json.loads((tmp_path / "bound-stress" / "base" / "evaluation.json").read_text())
+    evaluation = json.loads((tmp_path / "bound-stress" / "base" / "evaluation" / "evaluation.json").read_text())
     stressed_manifest = json.loads((tmp_path / "bound-stress" / "base" / "quotes.parquet.manifest.json").read_text())
     assert evaluation["dataset"]["sha256"] == stressed_manifest["sha256"]
     assert stressed_manifest["extra_metadata"]["source_validation_dataset_sha256"] == json.loads(manifest_path.read_text())["sha256"]
