@@ -24,6 +24,9 @@ class NoTradePolicy:
 class BuyAndHoldPolicy:
     entered: bool = False
 
+    def reset(self) -> None:
+        self.entered = False
+
     def __call__(self, observation: np.ndarray) -> int:
         if not self.entered:
             self.entered = True
@@ -35,7 +38,11 @@ class RandomPolicy:
     """Seeded random action baseline; not a recommended trading strategy."""
 
     def __init__(self, seed: int = 42) -> None:
-        self.rng = np.random.default_rng(seed)
+        self.seed = seed
+        self.reset()
+
+    def reset(self) -> None:
+        self.rng = np.random.default_rng(self.seed)
 
     def __call__(self, observation: np.ndarray) -> int:
         return int(self.rng.integers(0, 4))
@@ -112,6 +119,8 @@ def evaluate_policy(
     periods_per_year: float | None = None,
 ) -> dict:
     """Evaluate one policy episode; policy receives observations only."""
+    if hasattr(policy, "reset"):
+        policy.reset()
     observation, initial_info = env.reset()
     equity = [float(initial_info["equity"])]
     closed_trade_pnls: list[float] = []
