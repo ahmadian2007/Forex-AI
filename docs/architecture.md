@@ -19,7 +19,7 @@
 - **Agents:** simple baselines first; DQN for discrete actions, PPO as a second candidate, recurrent or continuous-control algorithms only when justified.
 - **Evaluation:** fixed baselines, chronological holdouts, walk-forward tests, stress scenarios, risk and calibration metrics.
 - **Experiment tracking:** immutable run configuration, artifacts, checkpoints, and machine-readable results.
-- **Live adapter:** initially out of scope; later isolated behind a broker interface and independent risk controls.
+- **Broker adapters:** isolated provider integrations behind a broker-neutral interface; read-only market/account access before any order capability.
 
 ## Decision and execution timeline
 
@@ -39,38 +39,33 @@ Reward must reflect changes in marked-to-market account equity after realized an
 
 Research checkpoint -> reproducible evaluation -> locked out-of-sample review -> paper-trading candidate -> explicit human approval -> controlled deployment. Keep approved models immutable and retain rollback capability. A new training run never automatically replaces a deployed model.
 
-
 ## Implemented research baseline
 
-The current branch now includes:
-- canonical bid/ask quote validation and CSV/Parquet loading;
-- checksum/provenance manifests for Parquet datasets;
-- trailing quote features (mid, spread, log return, trailing mean and volatility);
-- quote-side P&L and a next-available-quote market-fill primitive;
-- a single-instrument, fixed-size quote trading simulator with actions hold/long/short/flat.
+The current branch includes canonical bid/ask quote validation and CSV/Parquet loading; checksum/provenance manifests; trailing quote features; quote-side P&L and next-available-quote fills; a fixed-size single-instrument simulator; Gymnasium adapter; baseline policies; net-equity metrics; and optional SB3 DQN training with verified final-model/replay-buffer resumption.
 
-The simulator is deliberately limited: it does not yet model account-currency conversion, swap schedules, margin, liquidation, partial fills, market impact, or broker-specific order constraints. Its outputs are research diagnostics only. The optional Gymnasium adapter and RL agents follow after the simulator's accounting and temporal behavior are independently tested.
+The simulator is deliberately limited: it does not yet model account-currency conversion, swap schedules, margin, liquidation, partial fills, market impact, or broker-specific order constraints. Its outputs are research diagnostics only.
 
+## MT5 adapter boundary
+
+The optional MT5 package lives under `forex_ai.brokers.mt5` and is intentionally read-only in this increment. It connects to an operator-logged-in local terminal, reads account and symbol metadata, retrieves historical tick and OHLC data, normalizes event timestamps to UTC, and explicitly validates tick-to-bid/ask conversion. It does not submit orders or fabricate a receive/availability timestamp. The Python dependency is optional and Windows-scoped; tests inject a mock API so CI does not require MT5.
+
+Historical MT5 event timestamps alone cannot establish when a quote was received by the strategy. Therefore, MT5 historical replay must not be described as proof of zero-latency execution or used to claim exact live fillability. Broker symbol metadata and source provenance must accompany imported data. A demo execution adapter is a separate future milestone and remains gated on complete account/margin/financing/stop execution accounting and independent risk controls.
 
 ## Baselines and evaluation
 
 The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Any remaining position is forcibly liquidated at the episode boundary using the executable quote side and close commission; this terminal liquidation is reported as an explicit event. Exposure is measured over the decision-to-fill interval, not merely from the post-step position. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
 
-
 ## Training and experiment artifacts
 
 An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic model/replay-buffer checkpoints, final model and replay-buffer persistence, and run metadata including package versions and the dataset-manifest checksum. The command-line trainer requires a verified manifest-marked train partition; it does not accept validation or locked-test partitions. Resume requires the final model, matching replay buffer, and originating run metadata; hashes, dataset lineage, environment and DQN settings are verified before loading. This is a reproducibility scaffold, not a claim that the current simulator is yet adequate for credible strategy selection.
-
 
 ## Data adapters and partition-aware evaluation
 
 Local CSV adapters are available for Dukascopy-node tick exports and HistData Generic ASCII ticks. They normalize to the common bid/ask quote schema while preserving source-specific timestamp semantics. Importers do not download data or infer data rights. The evaluation CLI accepts only validation or test partitions whose manifests share the same parent dataset checksum as the model's training partition; final-test use requires an explicit confirmation flag.
 
-
 ## Training episode sampling
 
 Training can sample seeded random contiguous windows from the training partition. Each episode has a finite configured transition length, and the sampled start is constrained so the entire episode remains within that partition. Evaluation disables random starts and traverses the complete validation/test partition deterministically. This avoids repeatedly replaying only the same prefix of the training dataset while keeping validation and test data outside training.
-
 
 ## Policy observation state
 
