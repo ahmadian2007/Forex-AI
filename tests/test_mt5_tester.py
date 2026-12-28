@@ -68,7 +68,7 @@ def test_ingestion_validates_and_writes_summary(tmp_path):
     assert summary["transition_count"] == 2
     assert summary["actions"] == {"0": 0, "1": 1, "3": 1}
     assert (folder / "transitions.tsv").exists()
-    assert json.loads((folder / "manifest.json").read_text())["status"] == "ingested"
+    assert json.loads((folder / "manifest.json").read_text())["status"] == "prepared"
     assert json.loads((folder / "events.jsonl").read_text().splitlines()[-1])["event"] == "transitions_ingested"
 
 
@@ -261,7 +261,7 @@ def test_tester_completion_rejects_missing_marker_wrong_symbol_and_bad_report(tm
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "poc-001", "symbol": "EURUSD@", "period_seconds": 60,
-        "steps": 10, "deals_logged": 0, "first_tick_time": 1704067200,
+        "steps": 10, "deals_logged": 0, "tester_deals": 0, "first_tick_time": 1704067200,
         "last_tick_time": 1704067260, "tester_profit": 0.0,
     }))
     report = tmp_path / "report.htm"
@@ -274,3 +274,66 @@ def test_tester_completion_rejects_missing_marker_wrong_symbol_and_bad_report(tm
     report.write_text("not html")
     with pytest.raises(MT5TesterError, match="recognizable HTML"):
         verify_tester_completion(folder, report, marker)
+
+
+def test_finalize_requires_all_artifacts_and_reconciles_counts(tmp_path):
+    from forex_ai.mt5_tester import finalize_tester_run
+
+    folder = prepare_tester_run(
+        MT5TesterConfig(run_id="final-001", symbol="EURUSD", timeframe="M1",
+                       start_date="2024-01-01", end_date="2024-01-05"),
+        tmp_path / "runs",
+    )
+    _mark_terminal_exited(folder)
+    marker = tmp_path / "completion.json"
+    marker.write_text(json.dumps({
+        "schema_version": 1, "status": "tester_completed",
+        "run_id": "final-001", "symbol": "EURUSD", "period_seconds": 60,
+        "steps": 2, "deals_logged": 2, "tester_deals": 2,
+        "first_tick_time": 1704067200, "last_tick_time": 1704067260,
+        "tester_profit": 1.25,
+    }))
+    report = tmp_path / "tester.htm"
+    report.write_text("<html><body>Strategy Tester report with sufficient readable content</body></html>")
+    verify_tester_completion(folder, report, marker)
+    transitions = tmp_path / "transitions.tsv"
+    write_log(transitions, run_id="final-001")
+    deals = tmp_path / "deals.tsv"
+    write_deals(deals, run_id="final-001")
+    ingest_transition_file(transitions, folder)
+    ingest_deal_file(deals, folder)
+    result = finalize_tester_run(folder)
+    assert result["status"] == "artifacts_ingested"
+    assert result["transition_count"] == 2
+    assert result["deal_count"] == 2
+    assert json.loads((folder / "manifest.json").read_text())["status"] == "artifacts_ingested"
+
+
+def test_finalize_rejects_mismatched_deal_count(tmp_path):
+    from forex_ai.mt5_tester import finalize_tester_run
+
+    folder = prepare_tester_run(
+        MT5TesterConfig(run_id="final-002", symbol="EURUSD", timeframe="M1",
+                       start_date="2024-01-01", end_date="2024-01-05"),
+        tmp_path / "runs",
+    )
+    _mark_terminal_exited(folder)
+    marker = tmp_path / "completion.json"
+    marker.write_text(json.dumps({
+        "schema_version": 1, "status": "tester_completed",
+        "run_id": "final-002", "symbol": "EURUSD", "period_seconds": 60,
+        "steps": 2, "deals_logged": 1, "tester_deals": 1,
+        "first_tick_time": 1704067200, "last_tick_time": 1704067260,
+        "tester_profit": 0.0,
+    }))
+    report = tmp_path / "tester.htm"
+    report.write_text("<html><body>Strategy Tester report with sufficient readable content</body></html>")
+    verify_tester_completion(folder, report, marker)
+    transitions = tmp_path / "transitions.tsv"
+    write_log(transitions, run_id="final-002")
+    deals = tmp_path / "deals.tsv"
+    write_deals(deals, run_id="final-002")
+    ingest_transition_file(transitions, folder)
+    ingest_deal_file(deals, folder)
+    with pytest.raises(MT5TesterError, match="deal count differs"):
+        finalize_tester_run(folder)

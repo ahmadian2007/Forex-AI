@@ -17,6 +17,7 @@ def main() -> None:
     parser.add_argument("--currency", default="USD")
     parser.add_argument("--leverage", default="1:100")
     parser.add_argument("--lots", type=float, default=0.01)
+    parser.add_argument("--magic", type=int, default=62026001)
     parser.add_argument("--output", default="runs/mt5")
     parser.add_argument("--launch", action="store_true", help="install the .set file and launch MT5")
     parser.add_argument("--terminal", help="path to terminal64.exe; required with --launch")
@@ -30,7 +31,7 @@ def main() -> None:
     config = MT5TesterConfig(
         run_id=args.run_id, symbol=args.symbol, timeframe=args.timeframe,
         start_date=args.start, end_date=args.end, deposit=args.deposit,
-        currency=args.currency, leverage=args.leverage, lots=args.lots,
+        currency=args.currency, leverage=args.leverage, lots=args.lots, magic=args.magic,
     )
     folder = prepare_tester_run(config, args.output)
     print(f"Prepared MT5 tester run: {folder}")

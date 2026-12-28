@@ -216,7 +216,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,
 
 double OnTester()
 {
-   double tester_profit = TesterStatistics(STAT_PROFIT);
+   double tester_profit = TesterStatistics(STAT_PROFIT);\n   double tester_deals = TesterStatistics(STAT_DEALS);
    int marker = FileOpen("ForexAI\\" + InpRunId + "_completion.json",
                          FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(marker == INVALID_HANDLE)

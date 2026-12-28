@@ -171,3 +171,10 @@ Official MQL5 references:
 The configured broker symbol is preserved verbatim, including suffixes such as
 EURUSD@. The updated EA has not yet been compiled in MetaEditor; the MQL5
 callbacks remain subject to target-build compilation and tester validation.
+
+
+The run is marked artifacts_ingested only after Python has verified the terminal
+exit, OnTester marker, HTML report, transition count, and deal count against
+MT5 STAT_DEALS. Use scripts/ingest_mt5_tester.py with explicit paths for the
+report and the three files copied from the tester-agent sandbox. The completion
+marker and HTML report are copied into the immutable run folder and checksummed.

@@ -527,3 +527,54 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
                   run_id=run_id, transition_count=len(rows),
                   transition_sha256=summary["transition_sha256"])
     return summary
+
+
+def finalize_tester_run(run_dir: str | Path) -> dict[str, Any]:
+    """Mark a tester run train-ingestable only after every artifact reconciles."""
+    folder = Path(run_dir)
+    manifest_path = folder / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("status") != "tester_completed":
+        raise MT5TesterError("tester completion must be verified before finalization")
+    required = {
+        "transitions.tsv": "ingestion_summary.json",
+        "deals.tsv": "deal_ingestion_summary.json",
+        "completion_marker.json": "tester_completion.json",
+        "tester_report.htm": "tester_completion.json",
+    }
+    for artifact, summary in required.items():
+        path = folder / artifact
+        if not path.is_file() or artifact not in manifest.get("artifacts", {}):
+            raise MT5TesterError(f"required verified artifact is missing: {artifact}")
+        if sha256_file(path) != manifest["artifacts"][artifact]:
+            raise MT5TesterError(f"artifact checksum mismatch: {artifact}")
+        if not (folder / summary).is_file():
+            raise MT5TesterError(f"required artifact summary is missing: {summary}")
+
+    transition_summary = json.loads((folder / "ingestion_summary.json").read_text(encoding="utf-8"))
+    deal_summary = json.loads((folder / "deal_ingestion_summary.json").read_text(encoding="utf-8"))
+    completion = json.loads((folder / "tester_completion.json").read_text(encoding="utf-8"))
+    if transition_summary.get("transition_count") != completion.get("steps"):
+        raise MT5TesterError("transition row count differs from completed EA decision count")
+    if deal_summary.get("deal_count") != completion.get("deals_logged"):
+        raise MT5TesterError("ingested deal count differs from EA completion marker")
+    if deal_summary.get("deal_count") != completion.get("tester_deals"):
+        raise MT5TesterError("ingested deal count differs from MT5 STAT_DEALS")
+    target = folder / "finalization_summary.json"
+    if target.exists():
+        raise FileExistsError("finalization summary already exists; refusing to overwrite")
+    result = {
+        "schema_version": SCHEMA_VERSION, "run_id": manifest["run_id"],
+        "status": "artifacts_ingested",
+        "transition_count": transition_summary["transition_count"],
+        "deal_count": deal_summary["deal_count"],
+        "deal_account_currency_totals": deal_summary["account_currency_totals"],
+        "net_deal_result_account_currency": deal_summary["net_deal_result_account_currency"],
+        "tester_profit": completion["tester_profit"],
+        "artifacts": dict(manifest["artifacts"]),
+    }
+    _json_write(target, result)
+    manifest["status"] = "artifacts_ingested"
+    _json_write(manifest_path, manifest)
+    _append_event(folder / "events.jsonl", "tester_run_finalized", **result)
+    return result
