@@ -54,7 +54,8 @@
 - [ ] PBO/CSCV supplementary analysis.
 - [x] Add a shared deterministic SB3 evaluator for DQN/QR-DQN/PPO with model hashing, full equity curve, action counts, closed-trade PnL, exposure, turnover, costs and locked-test authorization.
 - [x] Integrate fold planning with fresh per-fold/per-seed DQN/QR-DQN/PPO training runs, common execution settings, cross-model comparison reports, immutable model-artifact manifests, and parent-dataset lineage checks; real-market empirical runs remain pending.
-- [x] Add deterministic DQN/QR-DQN/PPO ONNX export with validation-only Python action-parity checks and immutable export manifests; A non-trading MQL5 ONNX parity harness now verifies SHA-256 and action outputs; MetaEditor compilation, target-terminal runtime parity, and live-tick feature-generation parity remain pending.
+- [x] Add deterministic DQN/QR-DQN/PPO ONNX export with validation-only Python action-parity checks and immutable export manifests.
+- [x] Add a non-trading MQL5 ONNX parity harness, golden-vector CSV, hash-bound terminal preparation and Python result verification; MetaEditor compilation, target-terminal runtime parity, and live-tick feature-generation parity remain pending.
 
 ## Phase 5 — MT5 demo / paper trading
 - [x] Isolated read-only MT5 terminal adapter with injectable API and mocked tests.
