@@ -79,7 +79,6 @@ def test_manifest_verification_detects_modified_dataset(tmp_path):
 def test_chronological_partitions_preserve_order_and_lock_test(tmp_path):
     source = tmp_path / "source.parquet"
     timestamps = pd.date_range("2024-01-01", periods=100, freq="min", tz="UTC")
-    mid = 1.1 + range(100).__iter__().__class__ if False else None
     base = pd.DataFrame({
         "timestamp": timestamps,
         "bid": [1.1 + i * 0.00001 for i in range(100)],
