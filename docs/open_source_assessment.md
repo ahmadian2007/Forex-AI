@@ -8,9 +8,9 @@ The project should reuse established tools where they meet our correctness requi
 | Stable-Baselines3 | DQN, PPO, SAC, TD3 baselines | MIT | Strong candidate for baseline agents; validate supported versions and vectorized-env semantics. |
 | SB3-Contrib | RecurrentPPO, QR-DQN, TQC, Maskable PPO | MIT | Add only when the corresponding method is justified. |
 | PyTorch | Neural network backend | BSD-style | Core DL framework; record exact version and hardware backend. |
-| gym-mtsim | MT5-style trading simulator / Gym environment | MIT | Useful reference for account, margin and order mechanics; verify bid/ask data fidelity and adapt rather than assume broker-grade fills. |
-| gym-anytrading | Minimal Forex/stock environments | MIT | Good educational baseline, likely too simplified for final execution validation. |
-| Gym Trading Env | Customizable Gymnasium trading environment | Verify current license | Candidate for ideas and prototypes; inspect current license and mechanics before use. |
+| gym-mtsim | MT5-style trading simulator / Gym environment | MIT | v2.0.0; latest inspected commit 2024-11-14. Account/margin/order reference only: its historical execution uses OHLC close plus fee approximation, not quote-level bid/ask. |
+| gym-anytrading | Minimal Forex/stock environments | MIT | Latest inspected commit 2024-03-14. Educational buy/sell and constant-fee abstraction; reference only. |
+| Gym Trading Env | Customizable Gymnasium trading environment | MIT | Latest inspected commit 2025-03-19. Useful Gymnasium/short/margin reference; not a quote-availability-aware bid/ask simulator. |
 | TensorTrade | Modular trading/RL framework | Apache-2.0 noted previously | Check current maintenance and compatibility before adoption. |
 | FinRL / FinRL-Meta | Financial RL patterns and data pipeline | MIT noted previously | Primarily equity-oriented; reuse patterns, not assume Forex execution correctness. |
 | Backtrader | Event-driven backtesting reference | Verify current license/version | Potential reference for event processing; assess project activity and integration burden. |
