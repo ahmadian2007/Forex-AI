@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 
@@ -103,6 +104,13 @@ def test_ppo_onnx_export_passes_python_action_parity_on_validation_vectors(tmp_p
     assert export_manifest["locked_test_used"] is False
     assert (tmp_path / "onnx-export" / "policy.onnx").is_file()
     assert (tmp_path / "onnx-export" / "parity_vectors.npz").is_file()
+    csv_path = tmp_path / "onnx-export" / "parity_vectors.csv"
+    assert csv_path.is_file()
+    with csv_path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[0] == ["expected_action"] + [f"observation_{index}" for index in range(vectors.shape[1])]
+    assert len(rows) == len(vectors) + 1
+    assert export_manifest["mql5_parity_vectors_csv_sha256"] == sha256_file(csv_path)
     set_text = (tmp_path / "onnx-export" / "mt5_parity_inputs.set").read_text()
     assert export_manifest["onnx_sha256"] in set_text
     assert export_manifest["mql5_parity_vectors_csv_sha256"] in set_text
