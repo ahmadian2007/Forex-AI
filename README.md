@@ -24,10 +24,10 @@ The `foundation` branch contains:
 - net-equity evaluation metrics and optional Stable-Baselines3 DQN, QR-DQN, and PPO training candidates with reproducible run metadata and checkpoints;
 - standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent;
 - an optional, read-only MT5 terminal adapter for account/symbol inspection and UTC historical tick/bar retrieval, with mocked tests and no order-submission capability;
-- an initial MT5 Strategy Tester proof-of-concept EA (deterministic long/flat baseline), run manifest and append-only lifecycle log, tester configuration preparation, and strict transition TSV ingestion with SHA-256 provenance. The EA is hard-gated to Strategy Tester, and the Python runner can install its per-run inputs, launch MT5, wait for terminal exit, and record lifecycle events. MetaEditor compilation and a real terminal Strategy Tester pass are still pending. See [the MT5 tester POC guide](docs/mt5_tester_poc.md).
+- an MT5 Strategy Tester proof-of-concept EA (deterministic long/flat baseline), sanitized demo broker-profile capture, launch gates for the exact broker/symbol and compiled EA, run manifest and append-only lifecycle log, explicit tester completion/report verification, transition and deal-ledger ingestion (commission, swap, profit and fee), and artifact reconciliation. The EA remains hard-gated to Strategy Tester. MetaEditor compilation and a real terminal Strategy Tester pass are still pending. See [the MT5 tester POC guide](docs/mt5_tester_poc.md) and [tester architecture](docs/mt5_strategy_tester.md).
 - a staged AI model development plan covering the existing DQN baseline, QR-DQN, PPO, later temporal/recurrent models, supervised diagnostic benchmarks, model artifact provenance, and Python/MQL5 inference parity gates. See [AI model development](docs/ai_model_development.md).
 
-A shared deterministic DQN/QR-DQN/PPO evaluator is available through `scripts/evaluate_sb3.py`; it verifies model/dataset lineage, reports common baselines, and requires explicit confirmation before a locked-test run. Walk-forward fold planning and validation report aggregation are available as research primitives; fully automated multi-fold/multi-seed orchestration remains in progress.
+A shared deterministic DQN/QR-DQN/PPO evaluator is available through `scripts/evaluate_sb3.py`. `scripts/run_walk_forward.py` trains fresh DQN, QR-DQN and PPO candidates across common purged chronological folds and predeclared seeds, verifies each run's data/model lineage, and writes immutable per-run manifests plus cross-model comparison reports. `scripts/stress_test_sb3.py` evaluates frozen policies under wider spreads, higher commission and greater slippage using validation data only. See [model evaluation and walk-forward usage](docs/model_evaluation.md) and [fold design](docs/walk_forward.md). The locked test remains excluded from training, tuning, walk-forward folds and cost stress.
 
 The simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
@@ -71,10 +71,18 @@ Train a DQN using only the manifest-marked training partition:
 python scripts/train_dqn.py --train-data data/datasets/EURUSD/train.parquet --manifest data/datasets/EURUSD/train.parquet.manifest.json --output-dir experiments/EURUSD-dqn-001
 ```
 
-Evaluate on validation data for model selection:
+Evaluate on validation data for model selection (DQN, QR-DQN or PPO):
 
 ```bash
-python scripts/evaluate_dqn.py --model experiments/EURUSD-dqn-001/dqn_final.zip --run-metadata experiments/EURUSD-dqn-001/run_metadata.json --data data/datasets/EURUSD/validation.parquet --manifest data/datasets/EURUSD/validation.parquet.manifest.json --partition validation --output experiments/EURUSD-dqn-001/validation-results.json
+python scripts/evaluate_sb3.py --algorithm DQN --model experiments/EURUSD-dqn-001/dqn_final.zip --run-metadata experiments/EURUSD-dqn-001/run_metadata.json --data data/datasets/EURUSD/validation.parquet --manifest data/datasets/EURUSD/validation.parquet.manifest.json --partition validation --output-dir experiments/EURUSD-dqn-001/validation
+```
+
+Run the same chronological folds and seeds across algorithms, then stress the frozen candidate's execution costs using validation data:
+
+```bash
+python scripts/run_walk_forward.py --train-data data/datasets/EURUSD/train.parquet --train-manifest data/datasets/EURUSD/train.parquet.manifest.json --validation-data data/datasets/EURUSD/validation.parquet --validation-manifest data/datasets/EURUSD/validation.parquet.manifest.json --experiment-id eurusd-wf-001 --output-dir experiments/eurusd-wf-001 --algorithms DQN QRDQN PPO --seeds 42 43 44 --initial-train-size 100000 --validation-size 20000 --purge-bars 100
+
+python scripts/stress_test_sb3.py --algorithm DQN --model experiments/EURUSD-dqn-001/dqn_final.zip --run-metadata experiments/EURUSD-dqn-001/run_metadata.json --data data/datasets/EURUSD/validation.parquet --manifest data/datasets/EURUSD/validation.parquet.manifest.json --output-dir experiments/EURUSD-dqn-001/cost-stress
 ```
 
 Only after the research design and model selection are frozen, evaluate the locked test partition by adding `--partition test --confirm-final-test` and supplying the test partition files. The evaluation CLI checks that train/validation/test partitions share the same parent dataset and refuses an unconfirmed final-test evaluation.
