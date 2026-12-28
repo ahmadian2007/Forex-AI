@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..data import write_parquet_dataset
+from ..data import sha256_file, write_parquet_dataset
 from ..quotes import validate_quotes
 
 
@@ -66,6 +66,11 @@ def convert_dukascopy_node_csv(
         output_path,
         provider="Dukascopy via dukascopy-node",
         instrument=instrument,
-        source_reference=str(source),
+        source_reference=source.name,
         license_notes=license_notes,
+        extra_metadata={
+            "source_file_name": source.name,
+            "source_file_sha256": sha256_file(source),
+            "source_file_size_bytes": source.stat().st_size,
+        },
     )
