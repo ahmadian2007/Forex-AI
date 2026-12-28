@@ -13,6 +13,8 @@ def validate_quotes(
     ask_col: str = "ask",
 ) -> None:
     """Validate quote columns without sorting, filling, or silently repairing data."""
+    if quotes.empty:
+        raise ValueError("quote dataset must not be empty")
     required = {timestamp_col, bid_col, ask_col}
     missing = required.difference(quotes.columns)
     if missing:
