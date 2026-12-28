@@ -1,9 +1,6 @@
-# Initial research stack. Resolve and lock exact versions after compatibility checks.
+# Core data, validation, and test dependencies.
 numpy
 pandas
 pyarrow
 PyYAML
-gymnasium
-stable-baselines3
-torch
 pytest
