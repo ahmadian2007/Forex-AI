@@ -127,7 +127,7 @@ def test_dqn_qrdqn_ppo_complete_one_fold_seeded_walk_forward(tmp_path):
         assert len(list((tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).rglob("artifact_manifest.json"))) == 1
 
 
-        run_dir = tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower() / "fold-01-seed-13"
+        run_dir = next((tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).glob("fold-*-seed-13"))
         artifact = json.loads((run_dir / "artifact_manifest.json").read_text())
         model_path = run_dir / artifact["model_file"]
         metadata_path = run_dir / "run_metadata.json"

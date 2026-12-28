@@ -59,7 +59,8 @@ def export_sb3_policy_onnx(
         from torch import nn
     except ImportError as exc:
         raise RuntimeError("ONNX export requires optional onnx and onnxruntime dependencies") from exc
-    from .data import verify_dataset_manifest, sha256_file
+    from .data import load_quotes, verify_dataset_manifest, sha256_file
+    from .gym_env import GymnasiumQuoteTradingEnv
     from .simulator import OBSERVATION_FEATURE_ORDER, OBSERVATION_SCHEMA_VERSION
     import stable_baselines3
     try:
@@ -101,6 +102,25 @@ def export_sb3_policy_onnx(
         raise ValueError("ONNX export currently supports flat Box observations with matching shape")
     if vectors.shape[0] < 1 or not np.isfinite(vectors).all():
         raise ValueError("at least one finite validation observation is required")
+    recorded_environment = metadata["environment"]
+    validation_env = GymnasiumQuoteTradingEnv(
+        load_quotes(validation_dataset_path),
+        initial_balance=float(recorded_environment["initial_balance"]),
+        units=float(recorded_environment["units"]),
+        lookback=int(recorded_environment["lookback"]),
+        commission_quote_per_unit_per_side=float(recorded_environment["commission_quote_per_unit_per_side"]),
+        slippage_price=float(recorded_environment["slippage_price"]),
+        random_start=False,
+        episode_length=None,
+    )
+    try:
+        reproducible_vectors = collect_validation_observations(
+            model, validation_env, max_vectors=len(vectors), seed=0,
+        )
+    finally:
+        validation_env.close()
+    if not np.array_equal(vectors, reproducible_vectors):
+        raise ValueError("parity vectors are not the reproducible deterministic rollout from the supplied validation dataset")
     action_space = model.action_space
     if not hasattr(action_space, "n") or int(action_space.n) != 4:
         raise ValueError("ONNX export requires the four-action Forex-AI discrete action space")
@@ -172,7 +192,7 @@ def export_sb3_policy_onnx(
         "observation_feature_order": list(OBSERVATION_FEATURE_ORDER),
         "action_mapping": {str(key): value for key, value in ACTION_MAPPING.items()},
         "parity_vectors_file": vectors_path.name, "parity_vectors_sha256": _sha256(vectors_path),
-        "python_onnx_parity": {"status": "passed", "vector_count": int(len(vectors)), "mismatch_count": 0},
+        "python_onnx_parity": {"status": "passed", "vector_count": int(len(vectors)), "mismatch_count": 0, "validation_rollout_seed": 0},
         "mql5_parity": {"status": "not_run", "required_before_tester_inference": True},
         "locked_test_used": False,
         "versions": {"torch": torch.__version__, "stable_baselines3": stable_baselines3.__version__,
