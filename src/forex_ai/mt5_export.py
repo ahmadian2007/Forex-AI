@@ -107,7 +107,7 @@ def export_mt5_quote_history(
             "dropped_crossed_quote_rows": dropped_crossed,
             "license_notes": license_notes,
         }
-        manifest_path.write_text(json.dumps(failed_manifest, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+        manifest_path.write_text(json.dumps(failed_manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         return manifest_path
 
     # Keep source order and duplicate event timestamps; do not sort, fill or deduplicate.
