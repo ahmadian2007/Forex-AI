@@ -76,6 +76,22 @@ def _environment_metadata(env: Any) -> dict:
         "slippage_price": getattr(simulator, "slippage", None),
         "random_start": getattr(simulator, "random_start", None),
         "episode_length": getattr(simulator, "episode_length", None),
+        "observation_size": (
+            None if getattr(env, "observation_space", None) is None
+            else int(env.observation_space.shape[0])
+        ),
+        "action_count": (
+            None if getattr(env, "action_space", None) is None
+            else int(env.action_space.n)
+        ),
+        "observation_schema": [
+            "lookback_log_returns",
+            "lookback_spread_fraction",
+            "position_state",
+            "unrealized_pnl_fraction",
+            "realized_balance_return",
+            "episode_remaining_fraction",
+        ],
         "quote_row_count": None if quotes is None else int(len(quotes)),
         "quote_start_utc": (
             None if quotes is None or len(quotes) == 0
