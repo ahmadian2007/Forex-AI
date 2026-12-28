@@ -25,6 +25,8 @@ Forex is an OTC fragmented market. Tick volume is provider-specific activity, no
 - If a provider's timestamps represent bar open rather than bar close, encode that convention explicitly.
 - Avoid forward-filling prices across closures or long gaps without a documented stale-quote policy.
 
+When a provider supplies both event time and receive/availability time, retain both. The canonical timestamp column represents source event time; optional available_at represents when the quote became observable to the strategy. Execution eligibility uses available_at when present and otherwise timestamp as an explicitly documented approximation. A decision at time t is filled only from a quote with availability strictly greater than t. If receive time cannot be reconstructed, report that limitation and stress-test execution delay assumptions.
+
 ## Preprocessing
 
 Fit scalers, imputers, feature selection, dimensionality reduction, and any learned transforms on training data only. Freeze the fitted transform before validation/test. Do not normalize the entire historical dataset before splitting.
@@ -40,7 +42,7 @@ Persist transform parameters with the dataset/run. For rolling online transforms
 5. Lock the final holdout until the research design is frozen.
 6. Add walk-forward folds and report every fold, not only the best.
 7. Test across instruments and market regimes where data quality permits.
-8. Treat Probability of Backtest Overfitting / CSCV as a supplementary diagnostic, not a replacement for chronological out-of-sample tests.
+8. Treat Probability of Backtest Overfitting / CSCV as a supplementary diagnostic, not a replacement for chronological walk-forward tests.
 
 ## Mandatory leakage tests
 
@@ -54,16 +56,7 @@ Persist transform parameters with the dataset/run. For rolling online transforms
 
 ## Cost and market realism
 
-At minimum model:
-- bid/ask spread, including variable spread and widening;
-- commission and minimum ticket charges where applicable;
-- slippage and latency, including adverse scenarios;
-- swap/rollover and triple-swap conventions when data is available;
-- weekend/holiday closures, gaps, and rejected/unfilled orders;
-- margin, leverage, financing, liquidation and stop-out rules;
-- broker-specific contract sizes, pip values, minimum volume and volume increments.
-
-Do not claim realistic net performance if any material cost is omitted. Report assumptions and stress-test higher costs.
+At minimum model spread (buy ask/sell bid), commission, slippage, latency, swap/rollover, weekend/holiday closures, gaps, rejected/unfilled orders, margin, leverage, financing, liquidation and stop-out. Report assumptions and stress-test higher costs.
 
 ## Metrics
 
@@ -71,4 +64,4 @@ Report net return and equity curve alongside Sharpe, Sortino, maximum drawdown, 
 
 ## Data sources to assess
 
-Potential sources previously identified include Dukascopy/dukascopy-node, HistData, OANDA v20, and MetaTrader 5 history. Verify current access, coverage, timestamp conventions, bid/ask availability, redistribution rights, and terms before selecting a production dataset. Keep credentials out of Git.
+Potential sources include Dukascopy/dukascopy-node, HistData, OANDA v20, and MetaTrader 5 history. Verify current access, coverage, timestamp conventions, bid/ask availability, redistribution rights, and terms before selecting a production dataset. Keep credentials out of Git.
