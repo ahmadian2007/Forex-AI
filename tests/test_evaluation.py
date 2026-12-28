@@ -60,3 +60,12 @@ def test_stateful_policy_resets_between_evaluations():
     first = evaluate_policy(env, policy)
     second = evaluate_policy(env, policy)
     assert first["equity_curve"] == second["equity_curve"]
+
+
+def test_evaluation_accepts_gymnasium_environment_wrapper():
+    from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+
+    env = GymnasiumQuoteTradingEnv(tape(), lookback=10)
+    result = evaluate_policy(env, NoTradePolicy())
+    assert result["steps"] == len(tape()) - 10 - 1
+    assert result["open_position_at_end"] is False
