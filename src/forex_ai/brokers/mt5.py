@@ -96,6 +96,23 @@ class MT5ReadOnlyClient:
             raise MT5RequestError(f"No symbol information for {symbol}: {error}")
         return record
 
+    def latest_tick(self, symbol: str) -> dict[str, Any]:
+        """Read the latest terminal tick; timestamp is event time, not receive time."""
+        if not symbol or not symbol.strip():
+            raise ValueError("symbol must be a non-empty string")
+        api = self._require_connection()
+        record = _record_dict(api.symbol_info_tick(symbol))
+        if record is None:
+            error = api.last_error() if hasattr(api, "last_error") else None
+            raise MT5RequestError(f"No latest tick for {symbol}: {error}")
+        if "time_msc" in record:
+            record["timestamp"] = pd.to_datetime(record["time_msc"], unit="ms", utc=True)
+        elif "time" in record:
+            record["timestamp"] = pd.to_datetime(record["time"], unit="s", utc=True)
+        else:
+            raise MT5RequestError("MT5 latest tick contains neither time_msc nor time")
+        return record
+
     def ticks_range(self, symbol: str, start: datetime, end: datetime, *, flags: int | None = None) -> pd.DataFrame:
         """Return source-order ticks in UTC; do not invent receive/availability time."""
         if not symbol or not symbol.strip():
