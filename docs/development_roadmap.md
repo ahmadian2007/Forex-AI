@@ -39,8 +39,8 @@
 - [x] Add an optional CPU DQN smoke-training workflow.
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
 - [x] Add an isolated QR-DQN (SB3-Contrib) training module and CLI with train-manifest gating, fresh-run protection, checkpoints, model hashing, and reproducibility metadata.
-- [x] Run QR-DQN CPU smoke tests in CI (workflow passed); cross-algorithm chronological comparison remains pending.
-- [x] Add an isolated PPO training candidate, train-manifest gating, fresh-run artifacts, checkpointing, provenance metadata, and CPU smoke test; profitability and cross-algorithm walk-forward comparison remain pending.
+- [x] Run QR-DQN CPU smoke tests in CI; the common seeded DQN/QR-DQN/PPO walk-forward comparison pipeline is implemented and passes synthetic CPU integration smoke tests. Real-market empirical comparison remains pending.
+- [x] Add an isolated PPO training candidate, train-manifest gating, fresh-run artifacts, checkpointing, provenance metadata, and CPU smoke test; real-market profitability remains untested.
 - [ ] Add causal temporal CNN/recurrent candidates only after sequence leakage, episode reset and hidden-state tests are in place.
 - [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
 

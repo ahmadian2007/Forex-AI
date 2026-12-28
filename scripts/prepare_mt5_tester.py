@@ -16,7 +16,7 @@ def main() -> None:
     parser.add_argument("--deposit", type=float, required=True)
     parser.add_argument("--currency", required=True)
     parser.add_argument("--leverage", required=True)
-    parser.add_argument("--lots", type=float, default=0.01)
+    parser.add_argument("--lots", type=float, required=True)
     parser.add_argument("--magic", type=int, default=62026001)
     parser.add_argument("--expected-server", default="WMMarkets-Demo")
     parser.add_argument("--broker-profile", help="Sanitized profile from capture_mt5_profile.py")

@@ -6,13 +6,14 @@ Build a reproducible family of research models for FX decision-making, then depl
 
 ## Current baseline
 
-The repository already contains an optional Stable-Baselines3 DQN training path:
+The repository contains optional Stable-Baselines3 DQN and PPO training paths plus an SB3-Contrib QR-DQN candidate:
 
 - Gymnasium discrete actions: hold, target long, target short, target flat.
 - Causal trailing quote observations: lookback log returns, spread fractions, position, unrealized PnL, realized balance return, and episode horizon.
 - Training accepts only a manifest-marked training partition.
 - Run metadata records configuration, environment, package versions, dataset lineage and artifact hashes; final model and replay buffer support verified resume.
 - Validation is a separate chronological evaluation step; locked test requires explicit confirmation.
+- DQN, QR-DQN and PPO have a shared deterministic evaluator, seeded purged walk-forward orchestration, immutable per-run artifact manifests, and validation-only spread/commission/slippage stress tests.
 
 This DQN is the first algorithmic baseline, not a validated trading strategy. The current Python simulator is deliberately incomplete (for example, no swap schedule, margin/stop-out, account-currency conversion, partial fills, or broker-specific execution constraints). Do not interpret its results as broker-realistic profitability.
 
@@ -28,9 +29,9 @@ Required before using results for model selection:
 - Report net return, maximum drawdown, downside/tail risk, turnover, exposure, trade count, and cost sensitivity.
 - Run multiple seeds and chronological walk-forward folds.
 
-### 2. Distributional value model (QR-DQN) — next RL candidate
+### 2. Distributional value model (QR-DQN) — implemented candidate
 
-Use SB3-Contrib QR-DQN as the next candidate rather than writing a new Q-learning implementation. It estimates a return distribution and may better expose downside-sensitive behavior than a point-value DQN.
+The SB3-Contrib QR-DQN implementation and CPU smoke tests are in place; use it as the distributional value comparator rather than writing a new Q-learning implementation. It estimates a return distribution and may better expose downside-sensitive behavior than a point-value DQN.
 
 Gate:
 - Pin and test compatible Stable-Baselines3, SB3-Contrib, Gymnasium and PyTorch versions.
@@ -38,9 +39,9 @@ Gate:
 - Add risk-sensitive action selection only as a separately versioned experiment; do not silently change the objective.
 - Compare across identical data folds, seeds, costs and evaluation code.
 
-### 3. PPO — policy-gradient comparator
+### 3. PPO — implemented policy-gradient comparator
 
-Add SB3 PPO after execution accounting and environment mechanics are strengthened. It is a useful independent algorithm family, not automatically superior to DQN. Use the same observation/action contract initially, then test a shared temporal feature extractor only as a controlled ablation.
+The SB3 PPO candidate, train-only manifest gate, fresh-run artifacts and CPU smoke test are implemented. It is a useful independent algorithm family, not automatically superior to DQN. Use the same observation/action contract initially, then test a shared temporal feature extractor only as a controlled ablation.
 
 ### 4. Temporal / recurrent models — later research
 
@@ -82,11 +83,11 @@ Do not deploy an ONNX file until the exact network exports successfully and MQL5
 
 ## Immediate implementation sequence
 
-1. Finish trustworthy MT5 tester completion detection and complete deal/cost telemetry.
-2. Strengthen the Python execution model and broker metadata for the WMMARKETS demo profile. Broker server is known as `WMMarkets-Demo`; symbol is exactly `EURUSD@`. Account currency, leverage, contract/tick values, volume constraints, commissions and swaps remain to be read from the user's terminal, not guessed.
-3. Add QR-DQN as the next controlled algorithm candidate with pinned optional dependencies and the existing train-only manifest checks.
-4. Add a common evaluation report so DQN and QR-DQN are compared on identical folds and metrics.
-5. Add frozen model export and Python/MQL5 parity tests only after the inference contract is stable.
+1. Python-side MT5 completion verification, report parsing, transition/deal ingestion, deal-cost accounting and run finalization are implemented and covered by tests. Next gate: compile the EA in the target MetaEditor build and execute a real-tick Strategy Tester pass.
+2. Read the WMMARKETS demo profile from the connected terminal. The launch gate now requires the exact `WMMarkets-Demo` server, `EURUSD@` symbol, connected terminal build, demo account, account currency/leverage, tick values, volume limits and a compiled EA hash. Commission schedules and swap/accounting reconciliation still require broker-specific evidence.
+3. DQN, QR-DQN and PPO training candidates are implemented with train-only manifests, reproducible metadata and checkpoint artifacts.
+4. Shared deterministic evaluation, seeded purged walk-forward orchestration, cross-model comparison reports and validation-only cost stress are implemented. The end-to-end synthetic CPU integration workflow passes; real-market experiments, multiple real-data seeds and empirical strategy selection remain pending until verified WMMARKETS data is available.
+5. Add frozen model export and Python/MQL5 feature/action parity tests only after the exact inference architecture and observation contract are frozen.
 
 ## Safety boundary
 

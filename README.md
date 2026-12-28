@@ -29,6 +29,8 @@ The `foundation` branch contains:
 
 A shared deterministic DQN/QR-DQN/PPO evaluator is available through `scripts/evaluate_sb3.py`. `scripts/run_walk_forward.py` trains fresh DQN, QR-DQN and PPO candidates across common purged chronological folds and predeclared seeds, verifies each run's data/model lineage, and writes immutable per-run manifests plus cross-model comparison reports. `scripts/stress_test_sb3.py` evaluates frozen policies under wider spreads, higher commission and greater slippage using validation data only. See [model evaluation](docs/model_evaluation.md), [fold design and execution](docs/walk_forward.md), and [cost stress testing](docs/cost_stress.md). The locked test remains excluded from training, tuning, walk-forward folds and cost stress.
 
+The core Python test suite passes on Python 3.11, 3.12 and 3.13; the optional CPU RL workflow passes DQN, QR-DQN, PPO and an end-to-end seeded walk-forward integration smoke test. These are software-validation results on synthetic data, not evidence of trading profitability.
+
 The simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
 ## Setup
