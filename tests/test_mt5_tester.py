@@ -471,6 +471,8 @@ def test_tester_completion_accepts_utf16_html_report(tmp_path):
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "utf16-001", "symbol": "EURUSD@", "period_seconds": 60,
+        "server": "WMMarkets-Demo", "currency": "USD", "leverage": 100,
+        "trade_mode": 0, "initial_deposit": 10000.0,
         "steps": 2, "deals_logged": 0, "tester_deals": 0,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 0.0,
