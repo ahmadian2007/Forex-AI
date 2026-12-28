@@ -121,12 +121,15 @@ def test_random_start_requires_finite_episode_length():
         QuoteTradingSimulator(tape(100), lookback=10, random_start=True)
 
 
-def test_simulator_rejects_duplicate_availability_timestamps():
+def test_simulator_allows_duplicate_availability_with_source_order():
     quotes = tape()
     quotes["available_at"] = quotes["timestamp"]
     quotes.loc[10, "available_at"] = quotes.loc[9, "available_at"]
-    with pytest.raises(ValueError, match="must be unique"):
-        QuoteTradingSimulator(quotes, lookback=5)
+    env = QuoteTradingSimulator(quotes, lookback=9)
+    _, _, _, _, info = env.step(1)
+    assert info["decision_index"] == 9
+    assert info["fill_index"] == 10
+    assert info["decision_time"] == info["fill_time"]
 
 
 def test_same_millisecond_quotes_use_preserved_source_order():
