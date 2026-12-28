@@ -279,9 +279,13 @@ def run_walk_forward_trials(
         "seeds": seed_values, "fold_options": dict(fold_options),
         "fold_count": len(folds), "trial_count": len(trials), "folds": per_fold,
         "trials": trials,
-        "aggregate_across_fold_seed_means": aggregate_fold_metrics(
-            [item["seed_aggregate"]["metrics"] for item in per_fold]
-        ),
+        "aggregate_across_fold_seed_means": aggregate_fold_metrics([
+            {
+                key: stats["mean"]
+                for key, stats in item["seed_aggregate"]["metrics"].items()
+            }
+            for item in per_fold
+        ]),
         "selection_partition": "walk_forward_validation", "locked_test_used": False,
     }
     report_path.write_text(

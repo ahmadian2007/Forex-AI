@@ -121,6 +121,8 @@ def test_walk_forward_trial_orchestration_runs_fresh_seeded_trials_and_hashes_ar
     assert report["trial_count"] == len(calls)
     assert report["locked_test_used"] is False
     assert report["seeds"] == [7, 11]
+    assert report["aggregate_across_fold_seed_means"]["metrics"]["return"]["mean"] > 0
+    assert "max_drawdown" in report["aggregate_across_fold_seed_means"]["metrics"]
     for trial in report["trials"]:
         manifest_path = tmp_path / "experiment" / trial["trial_directory"] / "artifact_manifest.json"
         manifest = json.loads(manifest_path.read_text())
