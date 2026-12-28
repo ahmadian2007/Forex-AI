@@ -1,0 +1,52 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+pytest.importorskip("stable_baselines3")
+
+from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+from forex_ai.training import DQNConfig, train_dqn
+
+
+def quotes(n=80):
+    timestamps = pd.date_range("2024-01-01", periods=n, freq="min", tz="UTC")
+    mid = 1.1 + np.sin(np.arange(n) / 5.0) * 0.0002 + np.arange(n) * 0.000001
+    return pd.DataFrame({
+        "timestamp": timestamps,
+        "bid": mid - 0.00005,
+        "ask": mid + 0.00005,
+    })
+
+
+def test_dqn_smoke_training_saves_model_buffer_and_metadata(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=1000)
+    config = DQNConfig(
+        total_timesteps=64,
+        learning_rate=1e-3,
+        buffer_size=256,
+        learning_starts=8,
+        batch_size=8,
+        train_freq=4,
+        target_update_interval=32,
+        checkpoint_frequency=32,
+        seed=17,
+        device="cpu",
+    )
+    model_path = train_dqn(env, tmp_path / "run-001", config=config)
+    assert model_path.is_file()
+    assert (tmp_path / "run-001" / "dqn_final_replay_buffer.pkl").is_file()
+    metadata = json.loads((tmp_path / "run-001" / "run_metadata.json").read_text())
+    assert metadata["algorithm"] == "DQN"
+    assert metadata["num_timesteps"] >= 64
+    assert metadata["config"]["seed"] == 17
+
+
+def test_new_training_refuses_to_overwrite_existing_run(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10)
+    destination = tmp_path / "existing"
+    destination.mkdir()
+    (destination / "important.txt").write_text("keep")
+    with pytest.raises(FileExistsError):
+        train_dqn(env, destination, config=DQNConfig(total_timesteps=8))
