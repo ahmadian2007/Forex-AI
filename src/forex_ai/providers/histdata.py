@@ -25,7 +25,7 @@ def load_histdata_tick_csv(path: str | Path, *, has_header: bool = False) -> pd.
     source = Path(path)
     if has_header:
         raw = pd.read_csv(source)
-        if len(raw.columns) < 3:
+        if len(raw.columns) < 4:
             raise ValueError("HistData tick file must contain at least three columns")
         raw = raw.iloc[:, :4].copy()
         raw.columns = ["datetime", "bid", "ask", "volume"][: len(raw.columns)]
