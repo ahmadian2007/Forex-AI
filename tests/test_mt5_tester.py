@@ -32,8 +32,9 @@ def test_prepare_creates_manifest_config_and_event_log(tmp_path):
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["status"] == "prepared"
     assert manifest["run_id"] == "poc-001"
-    assert "Model=3" in (folder / "tester.ini").read_text()
-    assert "InpRunId=poc-001" in (folder / "expert_inputs.set").read_text()
+    assert "Model=4" in (folder / "tester.ini").read_text()
+    assert "ExpertParameters=poc-001.set" in (folder / "tester.ini").read_text()
+    assert "InpRunId=poc-001\n" in (folder / "expert_inputs.set").read_text()
     assert json.loads((folder / "events.jsonl").read_text().splitlines()[0])["event"] == "run_prepared"
 
 
@@ -46,7 +47,7 @@ def test_prepare_refuses_to_overwrite_run(tmp_path):
 @pytest.mark.parametrize("kwargs", [
     {"run_id": "../escape"}, {"symbol": "EUR/USD"},
     {"start_date": "2024-01-05", "end_date": "2024-01-05"},
-    {"deposit": 0}, {"leverage": "100"}, {"model": 0},
+    {"deposit": 0}, {"leverage": "100"}, {"model": 3},
 ])
 def test_config_validation(kwargs):
     values = dict(run_id="poc-002", symbol="EURUSD", timeframe="M1",
