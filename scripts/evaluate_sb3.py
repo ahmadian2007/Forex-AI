@@ -91,27 +91,28 @@ def main() -> None:
         from stable_baselines3 import PPO as Algorithm
     model = Algorithm.load(str(model_path), env=env, device=device)
 
-    output_dir = Path(args.output_dir)
-    report_path = evaluate_sb3_model(
-        model, model_path, env, output_dir,
-        algorithm=args.algorithm, partition=args.partition,
-        periods_per_year=args.periods_per_year,
-        allow_locked_test=bool(args.confirm_final_test),
-    )
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    report.update({
+    provenance = {
         "instrument": instrument,
         "training_dataset_sha256": train_manifest["data_sha256"],
         "training_manifest_sha256": train_manifest.get("manifest_sha256"),
-        "evaluation_dataset_sha256": manifest["sha256"],
         "evaluation_manifest_sha256": hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
         "training_metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
         "environment_assumptions": expected,
-        "locked_test_authorized": bool(args.partition == "test" and args.confirm_final_test),
-    })
-    report_path.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    print(json.dumps({"evaluation": str(report_path), "model_sha256": model_sha,
-                      "partition": args.partition, "algorithm": args.algorithm}, indent=2))
+    }
+    report_path = evaluate_sb3_model(
+        model, model_path, env, args.output_dir,
+        algorithm=args.algorithm, partition=args.partition,
+        periods_per_year=args.periods_per_year,
+        allow_locked_test=bool(args.confirm_final_test),
+        dataset_path=args.data,
+        dataset_manifest_path=args.manifest,
+        provenance=provenance,
+    )
+    print(json.dumps({
+        "evaluation": str(report_path), "model_sha256": model_sha,
+        "partition": args.partition, "algorithm": args.algorithm,
+    }, indent=2))
+
 
 
 if __name__ == "__main__":

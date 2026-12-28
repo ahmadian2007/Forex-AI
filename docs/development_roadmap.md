@@ -16,7 +16,8 @@
 - [ ] Expand gap, stale-quote, session, and source-specific quality diagnostics.
 - [x] Add reusable chronological splits with purge gaps.
 - [x] Add an optional read-only MT5 connector for historical ticks/bars and account/symbol metadata, with mock-based tests.
-- [x] Add a sanitized read-only MT5 broker/account/symbol profile capture CLI with exact-symbol preservation and no account-login/client-name fields.\n- [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
+- [x] Add a sanitized read-only MT5 broker/account/symbol profile capture CLI with exact-symbol preservation and no account-login/client-name fields.
+- [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
 - [ ] Prefer MT5 Strategy Tester as the historical execution engine after the automation/telemetry proof of concept passes; retain the Python simulator only for unit tests, fast diagnostics, or unsupported scenarios.
 
 ## Phase 2 — Causal features and execution
@@ -39,7 +40,7 @@
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
 - [x] Add an isolated QR-DQN (SB3-Contrib) training module and CLI with train-manifest gating, fresh-run protection, checkpoints, model hashing, and reproducibility metadata.
 - [x] Run QR-DQN CPU smoke tests in CI (workflow passed); cross-algorithm chronological comparison remains pending.
-- [ ] Add PPO baseline after execution accounting and environment mechanics are strengthened.
+- [x] Add an isolated PPO training candidate, train-manifest gating, fresh-run artifacts, checkpointing, provenance metadata, and CPU smoke test; profitability and cross-algorithm walk-forward comparison remain pending.
 - [ ] Add causal temporal CNN/recurrent candidates only after sequence leakage, episode reset and hidden-state tests are in place.
 - [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
 
@@ -50,7 +51,7 @@
 - [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.
 - [ ] Calibration checks and ablations.
 - [ ] PBO/CSCV supplementary analysis.
-- [x] Add a shared deterministic single-partition SB3 evaluator for DQN/QR-DQN with model hashing, full equity curve, action counts, environment provenance, and locked-test authorization.
+- [x] Add a shared deterministic SB3 evaluator for DQN/QR-DQN/PPO with dataset-manifest provenance, full equity curve, common baselines, action counts, and locked-test authorization.
 - [ ] Integrate fold planning with fresh per-fold/per-seed training runs, common execution settings, cross-model comparison tables, and immutable model-artifact manifests.
 - [ ] Frozen model export plus Python/MQL5 feature/action parity tests before any MT5 inference use.
 

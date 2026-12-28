@@ -21,13 +21,15 @@ The `foundation` branch contains:
 - next-available-quote market fills with bid/ask, commission and adverse slippage;
 - a fixed-size single-position quote simulator and Gymnasium adapter;
 - no-trade, buy-and-hold and seeded-random baselines;
-- net-equity evaluation metrics and optional Stable-Baselines3 DQN training with checkpoint/replay-buffer saving and resumption;
+- net-equity evaluation metrics and optional Stable-Baselines3 DQN, QR-DQN, and PPO training candidates with reproducible run metadata and checkpoints;
 - standalone pip-value conversion and conservative risk-based position-sizing utilities, tested independently but not yet connected to the simulator or agent;
 - an optional, read-only MT5 terminal adapter for account/symbol inspection and UTC historical tick/bar retrieval, with mocked tests and no order-submission capability;
 - an initial MT5 Strategy Tester proof-of-concept EA (deterministic long/flat baseline), run manifest and append-only lifecycle log, tester configuration preparation, and strict transition TSV ingestion with SHA-256 provenance. The EA is hard-gated to Strategy Tester, and the Python runner can install its per-run inputs, launch MT5, wait for terminal exit, and record lifecycle events. MetaEditor compilation and a real terminal Strategy Tester pass are still pending. See [the MT5 tester POC guide](docs/mt5_tester_poc.md).
 - a staged AI model development plan covering the existing DQN baseline, QR-DQN, PPO, later temporal/recurrent models, supervised diagnostic benchmarks, model artifact provenance, and Python/MQL5 inference parity gates. See [AI model development](docs/ai_model_development.md).
 
-A shared deterministic DQN/QR-DQN/PPO evaluator is available through `scripts/evaluate_sb3.py`; it verifies model/dataset lineage and requires explicit confirmation before a locked-test run. Walk-forward fold planning and validation report aggregation are available as research primitives; fully automated multi-fold/multi-seed orchestration remains in progress.\n\nThe simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
+A shared deterministic DQN/QR-DQN/PPO evaluator is available through `scripts/evaluate_sb3.py`; it verifies model/dataset lineage, reports common baselines, and requires explicit confirmation before a locked-test run. Walk-forward fold planning and validation report aggregation are available as research primitives; fully automated multi-fold/multi-seed orchestration remains in progress.
+
+The simulator is intentionally a research baseline, not a broker emulator. Its cash/equity are denominated in the instrument's quote currency. It forcibly liquidates positions at episode boundaries but does not yet model swap schedules, conversion into a separate account currency, margin calls/stop-out, partial fills, market impact, or broker-specific execution constraints. Its results must not be interpreted as evidence of live profitability.
 
 ## Setup
 

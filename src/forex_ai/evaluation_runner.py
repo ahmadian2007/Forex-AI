@@ -11,6 +11,8 @@ import numpy as np
 from typing import Any
 
 from .performance import calculate_performance_metrics
+from .data import sha256_file, verify_dataset_manifest
+from .evaluation import BuyAndHoldPolicy, NoTradePolicy, RandomPolicy, evaluate_policy
 from .training import _environment_metadata
 
 
@@ -24,6 +26,10 @@ def evaluate_sb3_model(
     partition: str,
     periods_per_year: float | None = None,
     allow_locked_test: bool = False,
+    dataset_path: str | Path | None = None,
+    dataset_manifest_path: str | Path | None = None,
+    provenance: dict[str, Any] | None = None,
+    include_baselines: bool = True,
 ) -> Path:
     """Evaluate one frozen SB3 policy over one deterministic full partition.
 
@@ -32,6 +38,27 @@ def evaluate_sb3_model(
     rejected so that model comparisons traverse the same complete chronology.
     """
     artifact = Path(model_artifact_path)
+    if algorithm.upper() not in {"DQN", "QRDQN", "PPO"}:
+        raise ValueError("algorithm must be DQN, QRDQN, or PPO")
+    if (dataset_path is None) != (dataset_manifest_path is None):
+        raise ValueError("dataset_path and dataset_manifest_path must be supplied together")
+    dataset_provenance = None
+    if dataset_path is not None and dataset_manifest_path is not None:
+        dataset_manifest = verify_dataset_manifest(dataset_path, dataset_manifest_path)
+        split = dataset_manifest.get("extra_metadata") or {}
+        if split.get("partition") != partition:
+            raise ValueError("dataset manifest partition does not match evaluation partition")
+        expected_locked = partition == "test"
+        if split.get("final_test_locked") is not expected_locked:
+            raise ValueError("dataset manifest locked-test metadata is inconsistent")
+        dataset_provenance = {
+            "file_name": Path(dataset_path).name,
+            "sha256": dataset_manifest["sha256"],
+            "manifest_sha256": sha256_file(dataset_manifest_path),
+            "instrument": dataset_manifest.get("instrument"),
+            "provider": dataset_manifest.get("provider"),
+            "parent_dataset_sha256": split.get("parent_dataset_sha256"),
+        }
     if not artifact.is_file():
         raise FileNotFoundError(f"model artifact does not exist: {artifact}")
     if partition not in ("validation", "test"):
@@ -70,7 +97,18 @@ def evaluate_sb3_model(
         action_array = np.asarray(action)
         if action_array.size != 1:
             raise ValueError("single-environment policy must return exactly one action")
-        action_value = int(action_array.item())
+        raw_action = action_array.item()
+        if isinstance(raw_action, (bool, np.bool_)):
+            raise ValueError("policy action must be a finite integer")
+        try:
+            numeric_action = float(raw_action)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("policy action must be a finite integer") from exc
+        if not math.isfinite(numeric_action) or not numeric_action.is_integer():
+            raise ValueError("policy action must be a finite integer")
+        action_value = int(numeric_action)
+        if not env.action_space.contains(action_value):
+            raise ValueError(f"policy returned action outside the environment action space: {action_value}")
         actions[str(action_value)] = actions.get(str(action_value), 0) + 1
         observation, _reward, terminated, truncated, info = env.step(action_value)
         current_equity = float(info["equity"])
@@ -132,12 +170,27 @@ def evaluate_sb3_model(
         "net_closed_trade_pnl_quote": float(sum(closed_trade_pnls)),
     })
     model_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    baseline_results = {}
+    if include_baselines:
+        for name, policy in (
+            ("no_trade", NoTradePolicy()),
+            ("buy_and_hold", BuyAndHoldPolicy()),
+            ("random_seed_42", RandomPolicy(seed=42)),
+        ):
+            baseline_values = evaluate_policy(env, policy, periods_per_year=periods_per_year)
+            baseline_results[name] = {
+                key: value for key, value in baseline_values.items()
+                if key not in {"equity_curve", "closed_trade_pnls"}
+            }
     report = {
         "evaluation_schema_version": 1,
         "algorithm": algorithm,
         "partition": partition,
         "model_artifact": artifact.name,
         "model_sha256": model_sha,
+        "dataset": dataset_provenance,
+        "provenance": provenance or {},
+        "baselines": baseline_results,
         "environment": _environment_metadata(env),
         "started_at_utc": started_at.isoformat(),
         "finished_at_utc": datetime.now(timezone.utc).isoformat(),

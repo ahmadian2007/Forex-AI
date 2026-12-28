@@ -45,6 +45,7 @@ def test_evaluation_writes_hashed_full_partition_report(tmp_path):
     assert len(report["model_sha256"]) == 64
     assert len(report["equity_curve"]) == report["steps"] + 1
     assert report["terminated"] is True
+    assert set(report["baselines"]) == {"no_trade", "buy_and_hold", "random_seed_42"}
 
 
 def test_locked_test_requires_explicit_authorization(tmp_path):
@@ -121,3 +122,67 @@ def test_evaluator_reports_no_trade_profit_factor_without_invalid_json(tmp_path)
     assert report["metrics"]["closed_trade_count"] == 0
     assert report["metrics"]["profit_factor"] is None
     assert report["metrics"]["profit_factor_status"] == "no_closed_trades"
+
+
+def test_evaluation_binds_partition_manifest_and_hashes(tmp_path):
+    from forex_ai.data import write_parquet_dataset
+
+    data = tmp_path / "validation.parquet"
+    manifest_path = write_parquet_dataset(
+        make_quotes(), data, provider="fixture", instrument="EURUSD",
+        source_reference="unit-test", license_notes="synthetic test data",
+        extra_metadata={
+            "partition": "validation", "parent_dataset_sha256": "a" * 64,
+            "final_test_locked": False,
+        },
+    )
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    report_path = evaluate_sb3_model(
+        HoldPolicy(), artifact, make_env(), tmp_path / "out",
+        algorithm="PPO", partition="validation",
+        dataset_path=data, dataset_manifest_path=manifest_path,
+        provenance={"training_metadata_sha256": "b" * 64},
+    )
+    report = json.loads(report_path.read_text())
+    assert report["algorithm"] == "PPO"
+    assert report["dataset"]["sha256"] == json.loads(manifest_path.read_text())["sha256"]
+    assert report["dataset"]["parent_dataset_sha256"] == "a" * 64
+    assert report["provenance"]["training_metadata_sha256"] == "b" * 64
+
+
+def test_evaluation_rejects_mismatched_partition_manifest(tmp_path):
+    from forex_ai.data import write_parquet_dataset
+
+    data = tmp_path / "test.parquet"
+    manifest_path = write_parquet_dataset(
+        make_quotes(), data, provider="fixture", instrument="EURUSD",
+        source_reference="unit-test", license_notes="synthetic test data",
+        extra_metadata={
+            "partition": "test", "parent_dataset_sha256": "b" * 64,
+            "final_test_locked": True,
+        },
+    )
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    with pytest.raises(ValueError, match="partition"):
+        evaluate_sb3_model(
+            HoldPolicy(), artifact, make_env(), tmp_path / "out",
+            algorithm="DQN", partition="validation",
+            dataset_path=data, dataset_manifest_path=manifest_path,
+        )
+
+
+class InvalidActionPolicy:
+    def predict(self, observation, deterministic=False):
+        return 99, None
+
+
+def test_evaluation_rejects_actions_outside_discrete_space(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    with pytest.raises(ValueError, match="outside"):
+        evaluate_sb3_model(
+            InvalidActionPolicy(), artifact, make_env(), tmp_path / "out",
+            algorithm="QRDQN", partition="validation",
+        )

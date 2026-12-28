@@ -1,29 +1,31 @@
 # Deterministic model evaluation
 
-Use `forex_ai.evaluation_runner.evaluate_sb3_model` to evaluate any
-Stable-Baselines3-compatible policy (including DQN and QR-DQN) on a full,
-chronological validation partition. Both algorithms use the same evaluator;
-construct each environment from the exact same quote partition and execution
-cost settings to make comparisons meaningful.
+Use scripts/evaluate_sb3.py to evaluate DQN, QR-DQN, or PPO on a verified
+chronological validation partition. It checks the frozen model SHA-256,
+training-only source metadata, matching parent-dataset checksum, instrument,
+environment settings, and evaluation partition manifest. It uses the shared
+evaluator and the same no-trade, buy-and-hold, and seeded-random baselines.
 
-The evaluator requires:
+Example:
 
-- A frozen model artifact whose SHA-256 is recorded.
-- A deterministic full-partition environment (`random_start=False`,
-  `episode_length=None`).
-- Explicit partition identity (`validation` or `test`).
-- An empty output directory to prevent accidental overwrite.
-- Explicit `allow_locked_test=True` before evaluating the locked test set.
+```bash
+python scripts/evaluate_sb3.py \
+  --algorithm PPO \
+  --model experiments/ppo/run-001/ppo_final.zip \
+  --run-metadata experiments/ppo/run-001/run_metadata.json \
+  --data data/processed/validation.parquet \
+  --manifest data/processed/validation.parquet.manifest.json \
+  --partition validation \
+  --output-dir experiments/evaluation/ppo-validation-001
+```
 
-It records the complete equity curve, action counts, environment metadata,
-model hash, episode completion flags, and shared performance metrics in
-`evaluation.json`.
+The evaluator requires a deterministic full-partition environment
+(random_start=False, episode_length=None) and a fresh output directory.
+It records the full equity curve, model hash, dataset and manifest hashes,
+environment metadata, action counts, baseline metrics, and completion flags.
 
-This first evaluator is intentionally single-episode and single-partition.
-Walk-forward fold orchestration, multiple seeds, deal-level profit factor,
-and model selection reports remain future work. Do not select models using
-locked-test results. Ensure the source simulator's costs are realistic before
-interpreting the output; the current simulator is not a broker emulator.
-
-
-The shared SB3 evaluator also derives closed-trade PnL from simulator open/close events, tracks turnover, exposure and holding duration, and records total commission. Infinite profit factor (positive gross profit with no recorded losses) is represented as a null numeric value plus a `profit_factor_status=unbounded_no_losses` marker, keeping JSON standards-compliant. A run with no closed trades is explicitly marked `no_closed_trades`.
+For the locked final test, pass --partition test --confirm-final-test only
+after model selection is frozen. Do not select or tune using locked-test
+results. Annualization is omitted unless a sampling frequency is explicitly
+provided. The current Python simulator is a research baseline, not a broker
+execution emulator.
