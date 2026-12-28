@@ -21,7 +21,9 @@ jobs:
       - name: Install optional RL dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-rl.txt
+          pip install -r requirements.txt
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install stable-baselines3
       - name: Run DQN smoke tests
         env:
           PYTHONPATH: src
