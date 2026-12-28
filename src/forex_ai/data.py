@@ -139,6 +139,7 @@ def write_chronological_splits(
     frame: pd.DataFrame,
     output_dir: str | Path,
     *,
+    source_data_path: str | Path,
     source_manifest_path: str | Path,
     train_fraction: float = 0.70,
     validation_fraction: float = 0.15,
@@ -154,10 +155,8 @@ def write_chronological_splits(
     from .temporal import chronological_split
 
     validate_quotes(frame)
-    source_manifest = json.loads(Path(source_manifest_path).read_text(encoding="utf-8"))
-    parent_sha = source_manifest.get("sha256")
-    if not isinstance(parent_sha, str) or len(parent_sha) != 64:
-        raise ValueError("source manifest must contain a valid dataset SHA-256")
+    source_manifest = verify_dataset_manifest(source_data_path, source_manifest_path)
+    parent_sha = source_manifest["sha256"]
 
     indexed = frame.copy()
     indexed.index = pd.DatetimeIndex(pd.to_datetime(indexed["timestamp"], errors="raise"))
