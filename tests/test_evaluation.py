@@ -52,3 +52,11 @@ def test_metrics_reject_nonpositive_equity():
             [100.0, 0.0], [], exposure_steps=0, total_steps=1,
             turnover_units=0.0, holding_steps=[],
         )
+
+
+def test_stateful_policy_resets_between_evaluations():
+    env = QuoteTradingSimulator(tape(), lookback=10)
+    policy = BuyAndHoldPolicy()
+    first = evaluate_policy(env, policy)
+    second = evaluate_policy(env, policy)
+    assert first["equity_curve"] == second["equity_curve"]
