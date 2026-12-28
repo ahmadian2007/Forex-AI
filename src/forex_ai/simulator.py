@@ -82,10 +82,6 @@ class QuoteTradingSimulator:
             raise ValueError(f"{self._availability_col} must be timezone-aware UTC")
         if not availability.is_monotonic_increasing:
             raise ValueError(f"{self._availability_col} must be sorted in ascending order")
-        if availability.duplicated().any():
-            raise ValueError(
-                f"{self._availability_col} must be unique; same-time quote ordering is ambiguous"
-            )
         self._availability = availability
         self._features = build_quote_features(
             self._quotes, volatility_window=min(lookback, 20), mean_window=min(lookback, 20)
