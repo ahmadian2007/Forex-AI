@@ -63,6 +63,7 @@ class MT5TesterConfig:
     expert: str = "ForexAI\\ForexAI_TesterBridge"
     model: int = 4  # MT5: every tick based on real ticks
     lots: float = 0.01
+    magic: int = 62026001
 
     def validate(self) -> None:
         if not _RUN_ID.fullmatch(self.run_id):
@@ -81,6 +82,8 @@ class MT5TesterConfig:
             raise MT5TesterError("deposit must be finite and positive")
         if not math.isfinite(self.lots) or self.lots <= 0:
             raise MT5TesterError("lots must be finite and positive")
+        if not isinstance(self.magic, int) or self.magic <= 0 or self.magic > 2**64 - 1:
+            raise MT5TesterError("magic must be a positive unsigned 64-bit integer")
         if not re.fullmatch(r"[A-Z]{3}", self.currency):
             raise MT5TesterError("currency must be a three-letter uppercase code")
         if not _LEVERAGE.fullmatch(self.leverage):
@@ -148,7 +151,7 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
             "No terminal run is implied by preparation.",
             "Set InpRunId in the EA inputs to exactly match this run_id.",
             "The EA writes under the terminal/test-agent MQL5/Files/ForexAI directory.",
-            "Copy the resulting transitions TSV into this run directory before ingestion.",
+            "Copy transitions, deals, and completion files from the tester agent sandbox before ingestion.",
         ],
     }
     _json_write(run_dir / "manifest.json", manifest)
@@ -179,7 +182,8 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
     (run_dir / "tester.ini").write_text("\n".join(ini), encoding="utf-8")
     (run_dir / "expert_inputs.set").write_text(
         f"InpRunId={config.run_id}\n"
-        f"InpLots={config.lots:.8f}\n",
+        f"InpLots={config.lots:.8f}\n"
+        f"InpMagic={config.magic}\n",
         encoding="ascii",
     )
     _append_event(run_dir / "events.jsonl", "run_prepared",
