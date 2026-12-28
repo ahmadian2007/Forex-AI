@@ -11,7 +11,10 @@ on:
     paths:
       - "src/forex_ai/**"
       - "tests/test_sb3_smoke.py"
-      - "tests/test_qrdqn_training.py"\n      - "tests/test_ppo_training.py"\n      - "scripts/train_ppo.py"\n      - "src/forex_ai/ppo_training.py"
+      - "tests/test_qrdqn_training.py"tests/test_qrdqn_training.py"
+      - "tests/test_ppo_training.py"
+      - "scripts/train_ppo.py"
+      - "src/forex_ai/ppo_training.py"
       - "scripts/train_qrdqn.py"
       - "pyproject.toml"
       - "requirements-rl.txt"
