@@ -136,10 +136,21 @@ class QuoteTradingSimulator:
         row = self._quotes.iloc[self.index]
         position_state = 0.0 if self.position is None else (1.0 if self.position.side == "long" else -1.0)
         unrealized_fraction = (self._equity(row) - self.cash) / self.initial_balance
+        balance_return = (self.cash - self.initial_balance) / self.initial_balance
+        if self.episode_length is None:
+            remaining_fraction = 1.0
+        else:
+            episode_span = max(1, self.episode_end - self.episode_start)
+            remaining_fraction = max(
+                0.0, (self.episode_end - self.index) / episode_span
+            )
         return np.concatenate((
             np.nan_to_num(returns, nan=0.0, posinf=0.0, neginf=0.0),
             spread_fraction,
-            np.array([position_state, unrealized_fraction], dtype=np.float64),
+            np.array([
+                position_state, unrealized_fraction, balance_return,
+                remaining_fraction,
+            ], dtype=np.float64),
         )).astype(np.float32)
 
     def _charge_commission(self) -> float:
