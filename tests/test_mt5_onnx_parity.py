@@ -15,7 +15,12 @@ def make_export(tmp_path):
     vectors = root / "parity_vectors.csv"
     vectors.write_text("expected_action,observation_0\n1,0.25\n", encoding="utf-8")
     preset = root / "mt5_parity_inputs.set"
-    preset.write_text("InpModelFile=ForexAI\\policy.onnx\n", encoding="utf-8")
+    preset.write_text(
+        "InpRunId=onnx-parity\n"
+        "InpModelFile=ForexAI\\policy.onnx\n"
+        "InpVectorsFile=ForexAI\\parity_vectors.csv\n",
+        encoding="utf-8",
+    )
     sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
     manifest = {
         "onnx_file": model.name, "onnx_sha256": sha(model),
