@@ -75,3 +75,14 @@ def test_market_order_uses_availability_timestamp_when_provided():
         order_side="buy", units=1000,
     )
     assert fill.fill_time == tape.available_at.iloc[1]
+
+
+def test_market_order_rejects_out_of_order_availability_times():
+    tape = quote_tape()
+    tape["available_at"] = tape["timestamp"]
+    tape.loc[2, "available_at"] = tape.loc[0, "available_at"] - pd.Timedelta(seconds=1)
+    with pytest.raises(ValueError, match="sorted"):
+        execute_market_order(
+            tape, decision_time=tape.timestamp.iloc[0],
+            order_side="buy", units=1000,
+        )
