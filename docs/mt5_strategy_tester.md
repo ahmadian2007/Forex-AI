@@ -134,3 +134,40 @@ Record all tester settings and validate important assumptions against demo-forwa
 - Python rejects missing, truncated, duplicate, out-of-order, wrong-run or wrong-schema artifacts.
 - A future-data mutation test confirms the EA's earlier observations/actions do not change.
 - A test failure never silently becomes a successful training sample.
+
+
+## Completion and deal-ledger verification
+
+The bridge writes three run-specific artifacts in the tester agent's
+MQL5/Files/ForexAI sandbox: a transitions TSV (one row per policy decision), a
+deals TSV populated from OnTradeTransaction deal-add events, and a completion
+JSON written by OnTester after the history test reaches the tester completion
+event.
+
+The deal ledger records deal/order/position identifiers, symbol, millisecond
+timestamp, deal type/entry/reason, magic number, volume, price, commission,
+swap, profit and fee. Python validates the schema, run/symbol/magic identity,
+unique deal tickets and numeric fields, then summarizes account-currency
+components. MT5 documents that trade transaction arrival ordering is not
+guaranteed, so ingestion deliberately does not require chronological callback
+ordering.
+
+The completion verifier requires all of the following: the launched terminal
+exited with code zero, the EA OnTester completion marker matches the run ID,
+symbol and timeframe and contains a nonzero decision count, and an explicitly
+supplied MT5 HTML report exists, parses, and contains readable text. Missing
+or ambiguous evidence is an incomplete run, never a training sample. Report
+and completion paths are explicit because tester-agent sandbox files and
+terminal report files can reside in different locations. Copy the EA files
+from the tester agent sandbox before ingestion.
+
+Official MQL5 references:
+- OnTester completion event: https://www.mql5.com/en/docs/event_handlers/ontester
+- OnTradeTransaction and deal-add events: https://www.mql5.com/en/docs/event_handlers/ontradetransaction
+- Deal properties (commission, swap, profit, fee, tickets and timestamps): https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties
+- HistoryDealSelect: https://www.mql5.com/en/docs/trading/historydealselect
+- Terminal command-line report configuration: https://www.metatrader5.com/en/terminal/help/start_advanced/start
+
+The configured broker symbol is preserved verbatim, including suffixes such as
+EURUSD@. The updated EA has not yet been compiled in MetaEditor; the MQL5
+callbacks remain subject to target-build compilation and tester validation.

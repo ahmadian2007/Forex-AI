@@ -2,7 +2,7 @@
 // Research/testing EA only. It has no Python socket, no model loading and no
 // live-trading deployment purpose. Run only inside Strategy Tester.
 #property strict
-#property version   "1.00"
+#property version   "1.10"
 #property description "Forex-AI deterministic tester telemetry bridge"
 
 #include <Trade/Trade.mqh>
@@ -13,8 +13,12 @@ input ulong InpMagic = 62026001;
 
 CTrade trade;
 int g_log = INVALID_HANDLE;
+int g_deals_log = INVALID_HANDLE;
 datetime g_last_bar = 0;
 long g_step = 0;
+long g_deals_count = 0;
+long g_first_tick_time = 0;
+long g_last_tick_time = 0;
 double g_previous_equity = 0.0;
 double g_initial_balance = 0.0;
 string g_log_name = "";
@@ -33,7 +37,7 @@ int OnInit()
       Print("ForexAI: invalid InpRunId");
       return INIT_PARAMETERS_INCORRECT;
    }
-   if(InpLots <= 0.0)
+   if(InpLots <= 0.0 || InpMagic == 0)
       return INIT_PARAMETERS_INCORRECT;
 
    FolderCreate("ForexAI");
@@ -50,6 +54,21 @@ int OnInit()
       "obs_position_state","obs_equity_return","action","position_type","position_volume",
       "balance","equity","reward_account","trade_retcode","deal_ticket");
    FileFlush(g_log);
+
+   g_deals_log = FileOpen("ForexAI\\" + InpRunId + "_deals.tsv",
+                          FILE_WRITE|FILE_CSV|FILE_ANSI, '\t');
+   if(g_deals_log == INVALID_HANDLE)
+   {
+      PrintFormat("ForexAI: cannot open deal ledger, error=%d", GetLastError());
+      FileClose(g_log);
+      g_log = INVALID_HANDLE;
+      return INIT_FAILED;
+   }
+   FileWrite(g_deals_log,
+      "run_id","deal_ticket","order_ticket","position_id","symbol",
+      "time_msc","deal_type","deal_entry","deal_reason","magic",
+      "volume","price","commission","swap","profit","fee");
+   FileFlush(g_deals_log);
 
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetTypeFillingBySymbol(_Symbol);
@@ -77,6 +96,10 @@ void OnTick()
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol, tick) || tick.bid <= 0.0 || tick.ask < tick.bid)
       return;
+
+   if(g_first_tick_time == 0)
+      g_first_tick_time = (long)tick.time;
+   g_last_tick_time = (long)tick.time;
 
    // Causal pre-action observation: completed-bar return, current spread,
    // current position and current equity relative to initial balance.
@@ -151,19 +174,86 @@ void OnTick()
    g_step++;
 }
 
+void OnTradeTransaction(const MqlTradeTransaction &trans,
+                        const MqlTradeRequest &request,
+                        const MqlTradeResult &result)
+{
+   if(trans.type != TRADE_TRANSACTION_DEAL_ADD || trans.deal == 0)
+      return;
+   if(g_deals_log == INVALID_HANDLE)
+      return;
+   if(!HistoryDealSelect(trans.deal))
+   {
+      PrintFormat("ForexAI: cannot select deal %I64u, error=%d", trans.deal, GetLastError());
+      return;
+   }
+
+   long magic = HistoryDealGetInteger(trans.deal, DEAL_MAGIC);
+   string symbol = HistoryDealGetString(trans.deal, DEAL_SYMBOL);
+   if((ulong)magic != InpMagic || symbol != _Symbol)
+      return;
+
+   FileWrite(g_deals_log,
+      InpRunId,
+      (long)trans.deal,
+      HistoryDealGetInteger(trans.deal, DEAL_ORDER),
+      HistoryDealGetInteger(trans.deal, DEAL_POSITION_ID),
+      symbol,
+      HistoryDealGetInteger(trans.deal, DEAL_TIME_MSC),
+      HistoryDealGetInteger(trans.deal, DEAL_TYPE),
+      HistoryDealGetInteger(trans.deal, DEAL_ENTRY),
+      HistoryDealGetInteger(trans.deal, DEAL_REASON),
+      magic,
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_VOLUME), 8),
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_PRICE), _Digits),
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_COMMISSION), 8),
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_SWAP), 8),
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_PROFIT), 8),
+      DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_FEE), 8));
+   FileFlush(g_deals_log);
+   g_deals_count++;
+}
+
 double OnTester()
 {
-   return TesterStatistics(STAT_PROFIT);
+   double tester_profit = TesterStatistics(STAT_PROFIT);
+   int marker = FileOpen("ForexAI\\" + InpRunId + "_completion.json",
+                         FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(marker == INVALID_HANDLE)
+   {
+      PrintFormat("ForexAI: cannot write completion marker, error=%d", GetLastError());
+   }
+   else
+   {
+      string payload = StringFormat(
+         "{\"schema_version\":1,\"status\":\"tester_completed\","
+         "\"run_id\":\"%s\",\"symbol\":\"%s\","
+         "\"period_seconds\":%d,\"steps\":%I64d,"
+         "\"deals_logged\":%I64d,\"first_tick_time\":%I64d,"
+         "\"last_tick_time\":%I64d,\"tester_profit\":%.10f}",
+         InpRunId, _Symbol, PeriodSeconds(_Period), g_step, g_deals_count,
+         g_first_tick_time, g_last_tick_time, tester_profit);
+      FileWriteString(marker, payload);
+      FileFlush(marker);
+      FileClose(marker);
+   }
+   return tester_profit;
 }
 
 void OnDeinit(const int reason)
 {
+   if(g_deals_log != INVALID_HANDLE)
+   {
+      FileFlush(g_deals_log);
+      FileClose(g_deals_log);
+      g_deals_log = INVALID_HANDLE;
+   }
    if(g_log != INVALID_HANDLE)
    {
       FileFlush(g_log);
       FileClose(g_log);
       g_log = INVALID_HANDLE;
    }
-   PrintFormat("ForexAI: tester bridge stopped; run_id=%s steps=%d reason=%d",
-               InpRunId, g_step, reason);
+   PrintFormat("ForexAI: tester bridge stopped; run_id=%s steps=%d deals=%d reason=%d",
+               InpRunId, g_step, g_deals_count, reason);
 }

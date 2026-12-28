@@ -4,8 +4,9 @@ import json
 import pytest
 
 from forex_ai.mt5_tester import (
-    MT5TesterConfig, MT5TesterError, TRANSITION_COLUMNS,
-    ingest_transition_file, prepare_tester_run, run_terminal,
+    DEAL_COLUMNS, MT5TesterConfig, MT5TesterError, TRANSITION_COLUMNS,
+    ingest_deal_file, ingest_transition_file, prepare_tester_run, run_terminal,
+    verify_tester_completion,
 )
 
 
@@ -155,3 +156,121 @@ def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(tester.sys, "platform", "win32")
     with pytest.raises(MT5TesterError, match="refusing to overwrite"):
         run_terminal(terminal, folder, profile)
+
+
+def test_symbol_suffix_at_is_preserved_in_mt5_config_and_inputs(tmp_path):
+    cfg = MT5TesterConfig(
+        run_id="suffix-001", symbol="EURUSD@", timeframe="M1",
+        start_date="2024-01-01", end_date="2024-01-05",
+    )
+    folder = prepare_tester_run(cfg, tmp_path)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["config"]["symbol"] == "EURUSD@"
+    assert "Symbol=EURUSD@" in (folder / "tester.ini").read_text()
+    assert "InpMagic=62026001" in (folder / "expert_inputs.set").read_text()
+
+
+def write_deals(path, run_id="poc-001", symbol="EURUSD", rows=None, columns=DEAL_COLUMNS):
+    rows = rows if rows is not None else [
+        [run_id, 101, 201, 301, symbol, 1704067200123, 0, 0, 0, 62026001, 0.01, 1.1001, -0.5, 0.0, 0.0, -0.1],
+        [run_id, 102, 202, 301, symbol, 1704067260456, 1, 1, 0, 62026001, 0.01, 1.1003, -0.5, -0.2, 1.5, 0.0],
+    ]
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream, delimiter="\\t")
+        writer.writerow(columns)
+        writer.writerows(rows)
+
+
+def test_deal_ingestion_reconciles_commission_swap_profit_and_fee(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "deals.tsv"
+    write_deals(source)
+    result = ingest_deal_file(source, folder)
+    assert result["deal_count"] == 2
+    assert result["account_currency_totals"]["commission"] == pytest.approx(-1.0)
+    assert result["account_currency_totals"]["swap"] == pytest.approx(-0.2)
+    assert result["account_currency_totals"]["profit"] == pytest.approx(1.5)
+    assert result["account_currency_totals"]["fee"] == pytest.approx(-0.1)
+    assert result["net_deal_result_account_currency"] == pytest.approx(0.2)
+    assert (folder / "deals.tsv").exists()
+
+
+def test_deal_ingestion_rejects_duplicate_tickets_and_wrong_magic(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "duplicate.tsv"
+    rows = [
+        ["poc-001", 101, 201, 301, "EURUSD", 1704067200123, 0, 0, 0, 62026001, 0.01, 1.1, 0, 0, 0, 0],
+        ["poc-001", 101, 202, 301, "EURUSD", 1704067260456, 1, 1, 0, 62026001, 0.01, 1.2, 0, 0, 0, 0],
+    ]
+    write_deals(source, rows=rows)
+    with pytest.raises(MT5TesterError, match="duplicate deal ticket"):
+        ingest_deal_file(source, folder)
+    rows[1][1] = 102
+    rows[1][9] = 7
+    write_deals(source, rows=rows)
+    with pytest.raises(MT5TesterError, match="magic mismatch"):
+        ingest_deal_file(source, folder)
+
+
+def test_empty_deal_ledger_is_valid_zero_trade_result(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    source = tmp_path / "no-deals.tsv"
+    write_deals(source, rows=[])
+    result = ingest_deal_file(source, folder)
+    assert result["deal_count"] == 0
+    assert result["net_deal_result_account_currency"] == 0.0
+
+
+def _mark_terminal_exited(folder):
+    manifest_path = folder / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["status"] = "terminal_exited"
+    manifest_path.write_text(json.dumps(manifest))
+
+
+def test_tester_completion_requires_terminal_exit_marker_and_html_report(tmp_path):
+    folder = prepare_tester_run(
+        MT5TesterConfig(run_id="complete-001", symbol="EURUSD@", timeframe="M1",
+                       start_date="2024-01-01", end_date="2024-01-05"),
+        tmp_path / "runs",
+    )
+    completion = tmp_path / "completion.json"
+    completion.write_text(json.dumps({
+        "schema_version": 1, "status": "tester_completed",
+        "run_id": "complete-001", "symbol": "EURUSD@",
+        "period_seconds": 60, "steps": 50, "deals_logged": 2,
+        "first_tick_time": 1704067200, "last_tick_time": 1704067260,
+        "tester_profit": 1.25,
+    }))
+    report = tmp_path / "tester.htm"
+    report.write_text("<html><head><title>Strategy Tester</title></head><body>Net Profit Total Trades Results</body></html>")
+    with pytest.raises(MT5TesterError, match="terminal must exit"):
+        verify_tester_completion(folder, report, completion)
+    _mark_terminal_exited(folder)
+    result = verify_tester_completion(folder, report, completion)
+    assert result["status"] == "tester_completed"
+    assert len(result["report_sha256"]) == 64
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["status"] == "tester_completed"
+
+
+def test_tester_completion_rejects_missing_marker_wrong_symbol_and_bad_report(tmp_path):
+    folder = prepare_tester_run(config(), tmp_path / "runs")
+    _mark_terminal_exited(folder)
+    marker = tmp_path / "completion.json"
+    marker.write_text(json.dumps({
+        "schema_version": 1, "status": "tester_completed",
+        "run_id": "poc-001", "symbol": "EURUSD@", "period_seconds": 60,
+        "steps": 10, "deals_logged": 0, "first_tick_time": 1704067200,
+        "last_tick_time": 1704067260, "tester_profit": 0.0,
+    }))
+    report = tmp_path / "report.htm"
+    report.write_text("<html><body>valid enough tester report text</body></html>")
+    with pytest.raises(MT5TesterError, match="symbol does not match"):
+        verify_tester_completion(folder, report, marker)
+    marker_data = json.loads(marker.read_text())
+    marker_data["symbol"] = "EURUSD"
+    marker.write_text(json.dumps(marker_data))
+    report.write_text("not html")
+    with pytest.raises(MT5TesterError, match="recognizable HTML"):
+        verify_tester_completion(folder, report, marker)

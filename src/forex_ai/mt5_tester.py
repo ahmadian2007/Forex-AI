@@ -9,6 +9,7 @@ import csv
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
 import hashlib
+from html.parser import HTMLParser
 import json
 import math
 import os
@@ -20,6 +21,18 @@ import sys
 from typing import Any
 
 SCHEMA_VERSION = 1
+DEAL_COLUMNS = (
+    "run_id", "deal_ticket", "order_ticket", "position_id", "symbol",
+    "time_msc", "deal_type", "deal_entry", "deal_reason", "magic",
+    "volume", "price", "commission", "swap", "profit", "fee",
+)
+_TIMEFRAME_SECONDS = {
+    "M1": 60, "M2": 120, "M3": 180, "M4": 240, "M5": 300,
+    "M6": 360, "M10": 600, "M12": 720, "M15": 900, "M20": 1200,
+    "M30": 1800, "H1": 3600, "H2": 7200, "H3": 10800,
+    "H4": 14400, "H6": 21600, "H8": 28800, "H12": 43200,
+    "D1": 86400, "W1": 604800, "MN1": 2592000,
+}
 TRANSITION_COLUMNS = (
     "schema_version", "run_id", "episode_id", "step_id",
     "event_time_unix", "bid", "ask", "bar_open_unix",
@@ -28,7 +41,7 @@ TRANSITION_COLUMNS = (
     "reward_account", "trade_retcode", "deal_ticket",
 )
 _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
-_SYMBOL = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+_SYMBOL = re.compile(r"^[A-Za-z0-9_.@-]{1,32}$")
 _LEVERAGE = re.compile(r"^1:(?:[1-9][0-9]{0,4})$")
 _TIMEFRAME = re.compile(r"^(M1|M2|M3|M4|M5|M6|M10|M12|M15|M20|M30|H1|H2|H3|H4|H6|H8|H12|D1|W1|MN1)$")
 
