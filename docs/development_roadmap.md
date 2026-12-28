@@ -4,6 +4,7 @@
 - [x] Record core research findings and non-negotiable temporal-integrity requirements.
 - [x] Establish architecture, data/validation principles, and open-source shortlist.
 - [ ] Verify dependency compatibility, licenses, and maintenance against current upstream releases.
+- [x] Add an installable Python package layout and optional RL dependency group.
 - [ ] Select an initial data provider and document terms/provenance.
 
 ## Phase 1 — Data foundation
@@ -23,9 +24,10 @@
 - [ ] Add pip-value, risk-based sizing, and broader account-equity tests.
 
 ## Phase 3 — Environment and baselines
-- [ ] Implement a Gymnasium environment with strict observation boundary.
-- [ ] Add no-trade, random-valid-action and simple rule-based baselines.
-- [ ] Add discrete DQN and PPO baselines only after environment checks pass.
+- [x] Implement a Gymnasium adapter with a strict trailing observation boundary.
+- [x] Add no-trade, seeded-random and buy-and-hold baselines.
+- [x] Add episode metrics for net return, drawdown, risk, exposure, turnover and closed trades.
+- [ ] Add discrete DQN and PPO training scripts only after the execution model is sufficiently complete.
 - [ ] Add deterministic smoke training and checkpoint/resume tests.
 
 ## Phase 4 — Evaluation and research
