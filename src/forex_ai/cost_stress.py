@@ -27,6 +27,8 @@ def evaluate_sb3_cost_stress(
     algorithm: str,
     periods_per_year: float | None = None,
     provenance: Mapping[str, Any] | None = None,
+    dataset_path: str | Path | None = None,
+    dataset_manifest_path: str | Path | None = None,
 ) -> Path:
     """Evaluate one frozen model under increasing spread/commission/slippage.
 
@@ -97,6 +99,15 @@ def evaluate_sb3_cost_stress(
                 model, artifact, env, destination / name,
                 algorithm=algorithm, partition="validation",
                 periods_per_year=periods_per_year,
+                dataset_path=dataset_path,
+                dataset_manifest_path=dataset_manifest_path,
+                provenance={
+                    **dict(provenance or {}),
+                    "cost_scenario": name,
+                    "spread_multiplier": multipliers["spread_multiplier"],
+                    "commission_multiplier": multipliers["commission_multiplier"],
+                    "slippage_multiplier": multipliers["slippage_multiplier"],
+                },
             )
         finally:
             env.close()

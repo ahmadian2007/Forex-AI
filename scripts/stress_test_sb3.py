@@ -104,6 +104,8 @@ def main() -> None:
             "training_metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
             "parent_dataset_sha256": extra["parent_dataset_sha256"],
         },
+        dataset_path=args.data,
+        dataset_manifest_path=args.manifest,
     )
     print(json.dumps({"report": str(report), "model_sha256": model_sha,
                       "validation_dataset_sha256": manifest["sha256"]}, indent=2))

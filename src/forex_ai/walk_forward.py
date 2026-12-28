@@ -146,16 +146,34 @@ def write_walk_forward_report(
     definitions = [dict(item) for item in fold_definitions]
     if not definitions:
         raise ValueError("fold_definitions cannot be empty")
+    seeded_flags = ["seed" in item for item in definitions]
+    if any(seeded_flags) and not all(seeded_flags):
+        raise ValueError("fold definitions must either all include seeds or none include seeds")
+    unique_fold_count = len({item.get("fold", index) for index, item in enumerate(definitions)})
+    unique_seed_count = len({item["seed"] for item in definitions}) if all(seeded_flags) else None
+
     results = {}
     for model_name, metrics in model_results.items():
         if not model_name.strip():
             raise ValueError("model names must be non-empty")
         metric_rows = [dict(row) for row in metrics]
         if len(metric_rows) != len(definitions):
-            raise ValueError(f"{model_name} must provide exactly one result per fold")
+            raise ValueError(f"{model_name} must provide exactly one result per fold/trial")
+        metric_only_rows = [
+            {
+                key: value for key, value in row.items()
+                if key not in {"fold", "seed", "artifact_manifest_sha256"}
+            }
+            for row in metric_rows
+        ]
+        aggregate = aggregate_fold_metrics(metric_only_rows)
+        if all(seeded_flags):
+            aggregate["trial_count"] = aggregate.pop("fold_count")
+            aggregate["fold_count"] = unique_fold_count
+            aggregate["seed_count"] = unique_seed_count
         results[model_name] = {
             "fold_metrics": metric_rows,
-            "aggregate": aggregate_fold_metrics(metric_rows),
+            "aggregate": aggregate,
         }
     if not results:
         raise ValueError("at least one model result is required")
@@ -168,6 +186,9 @@ def write_walk_forward_report(
         "schema_version": 1,
         "experiment_id": experiment_id,
         "dataset_sha256": dataset_sha256,
+        "fold_count": unique_fold_count,
+        "trial_count": len(definitions),
+        "seed_count": unique_seed_count,
         "selection_partition": "walk_forward_validation",
         "locked_test_used": False,
         "folds": definitions,

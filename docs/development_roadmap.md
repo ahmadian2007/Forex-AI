@@ -45,7 +45,8 @@
 - [ ] Add supervised logistic-regression and gradient-boosted diagnostic benchmarks; do not treat direction prediction as trading profitability.
 
 ## Phase 4 — Evaluation and research
-- [ ] Chronological train/validation/locked-test protocol.
+- [x] Chronological train/validation/locked-test partitions with train-only gating and explicit locked-test authorization.
+- [ ] Cross-pair validation.
 - [x] Add expanding/rolling walk-forward fold planning with timestamp-group purging and immutable validation comparison reports.
 - [x] Add validation-only spread, commission and slippage stress testing for frozen SB3 policies; broker-realistic cost inputs remain pending.
 - [x] Add shared return, volatility, drawdown, Sharpe/Sortino, Calmar, VaR/expected-shortfall and optional trade-profit-factor calculations with explicit annualization assumptions.

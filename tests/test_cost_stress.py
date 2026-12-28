@@ -63,3 +63,34 @@ def test_cost_stress_rejects_cost_reductions_and_duplicate_scenario_names(tmp_pa
             [{"name": "same"}, {"name": "same"}],
             tmp_path / "duplicate", algorithm="DQN",
         )
+
+
+def test_cost_stress_binds_each_scenario_to_validation_manifest(tmp_path):
+    from forex_ai.data import write_parquet_dataset
+
+    quotes = make_rising_quotes()
+    data_path = tmp_path / "validation.parquet"
+    manifest_path = write_parquet_dataset(
+        quotes, data_path, provider="fixture", instrument="EURUSD",
+        source_reference="unit-test", license_notes="synthetic test data",
+        extra_metadata={
+            "partition": "validation", "parent_dataset_sha256": "c" * 64,
+            "final_test_locked": False,
+        },
+    )
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    report_path = evaluate_sb3_cost_stress(
+        AlwaysLong(), artifact, quotes,
+        {"initial_balance": 10000, "units": 1000, "lookback": 10,
+         "commission_quote_per_unit_per_side": 0.0, "slippage_price": 0.0},
+        [{"name": "base", "spread_multiplier": 1}],
+        tmp_path / "bound-stress", algorithm="DQN",
+        dataset_path=data_path, dataset_manifest_path=manifest_path,
+    )
+    report = json.loads(report_path.read_text())
+    scenario = report["scenarios"][0]
+    evaluation = json.loads((tmp_path / "bound-stress" / "base" / "evaluation.json").read_text())
+    assert evaluation["dataset"]["sha256"] == json.loads(manifest_path.read_text())["sha256"]
+    assert evaluation["provenance"]["cost_scenario"] == "base"
+    assert scenario["metrics"]["total_return"] == evaluation["metrics"]["total_return"]

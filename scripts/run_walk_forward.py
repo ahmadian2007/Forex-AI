@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+import hashlib
 import json
 from pathlib import Path
 
@@ -132,6 +133,11 @@ def main() -> None:
         expanding=not args.rolling,
         max_folds=args.max_folds,
         periods_per_year=args.periods_per_year,
+        experiment_metadata={
+            "config_file": Path(args.config).name,
+            "config_sha256": hashlib.sha256(Path(args.config).read_bytes()).hexdigest(),
+            "config": config_data,
+        },
     )
     print(json.dumps({"report": str(report), "algorithms": args.algorithms,
                       "seeds": args.seeds}, indent=2))

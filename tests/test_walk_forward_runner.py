@@ -79,15 +79,37 @@ def test_walk_forward_trains_models_on_common_folds_and_seeds(tmp_path):
                      "slippage_price": 0.0},
         seeds=(7, 11), initial_train_size=20, validation_size=10,
         step_size=10, purge_bars=2, max_folds=2,
+        experiment_metadata={"config_sha256": "c" * 64, "config": {"data": {"instrument": "EURUSD"}}},
     )
     report = json.loads(report_path.read_text())
     assert report["locked_test_used"] is False
     assert len(report["folds"]) == 4
-    assert report["models"]["DQN"]["aggregate"]["fold_count"] == 4
-    assert report["models"]["PPO"]["aggregate"]["fold_count"] == 4
+    assert report["fold_count"] == 2
+    assert report["trial_count"] == 4
+    assert report["seed_count"] == 2
+    assert report["models"]["DQN"]["aggregate"]["fold_count"] == 2
+    assert report["models"]["DQN"]["aggregate"]["trial_count"] == 4
+    assert report["models"]["DQN"]["aggregate"]["seed_count"] == 2
+    assert "fold" not in report["models"]["DQN"]["aggregate"]["metrics"]
+    assert "seed" not in report["models"]["DQN"]["aggregate"]["metrics"]
+    assert report["models"]["PPO"]["aggregate"]["fold_count"] == 2
+    assert report["models"]["PPO"]["aggregate"]["trial_count"] == 4
     assert (tmp_path / "experiment" / "events.jsonl").is_file()
+    experiment_manifest = json.loads((tmp_path / "experiment" / "experiment.json").read_text())
+    assert experiment_manifest["status"] == "completed"
+    assert experiment_manifest["locked_test_used"] is False
+    assert experiment_manifest["metadata"]["config_sha256"] == "c" * 64
     manifests = list((tmp_path / "experiment" / "runs").rglob("artifact_manifest.json"))
     assert len(manifests) == 8
+    data_manifests = list((tmp_path / "experiment" / "data").glob("*.parquet.manifest.json"))
+    assert len(data_manifests) == 8
+    for manifest_path in manifests:
+        manifest = json.loads(manifest_path.read_text())
+        assert len(manifest["fold_validation_dataset_sha256"]) == 64
+        assert len(manifest["fold_validation_manifest_sha256"]) == 64
+        evaluation_path = manifest_path.parent / "evaluation" / "evaluation.json"
+        evaluation = json.loads(evaluation_path.read_text())
+        assert evaluation["dataset"]["sha256"] == manifest["fold_validation_dataset_sha256"]
 
 
 def test_walk_forward_rejects_locked_test_as_development_source(tmp_path):
