@@ -97,3 +97,13 @@ def test_analyze_walk_forward_pbo_rejects_overlapping_or_locked_test_folds(tmp_p
     locked.write_text(json.dumps(make_report(locked=True)))
     with pytest.raises(ValueError, match="locked"):
         analyze_walk_forward_pbo(locked, tmp_path / "locked-pbo.json", metric_name="sharpe_ratio")
+
+
+def test_pbo_detects_reversal_of_in_sample_selection_out_of_sample():
+    result = calculate_pbo(
+        [[10, 10, 0, 0], [0, 0, 10, 10]],
+        strategy_names=["in-sample-winner", "out-of-sample-winner"],
+        block_labels=["b1", "b2", "b3", "b4"],
+    )
+    assert result["split_count"] == 3
+    assert result["pbo"] == 1.0
