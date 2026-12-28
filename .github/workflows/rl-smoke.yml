@@ -1,7 +1,7 @@
 name: optional-rl-smoke
 
 concurrency:
-  group: rl-smoke-validation-${{ github.ref }}
+  group: rl-smoke-validation-\${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -11,11 +11,11 @@ on:
     paths:
       - "src/forex_ai/**"
       - "tests/test_sb3_smoke.py"
-      - "tests/test_qrdqn_training.py"tests/test_qrdqn_training.py"
+      - "tests/test_qrdqn_training.py"
       - "tests/test_ppo_training.py"
+      - "scripts/train_qrdqn.py"
       - "scripts/train_ppo.py"
       - "src/forex_ai/ppo_training.py"
-      - "scripts/train_qrdqn.py"
       - "pyproject.toml"
       - "requirements-rl.txt"
       - ".github/workflows/rl-smoke.yml"
