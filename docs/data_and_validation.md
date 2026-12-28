@@ -70,3 +70,10 @@ Potential sources include Dukascopy/dukascopy-node, HistData, OANDA v20, and Met
 ## Chronological partitioning implementation
 
 The dataset splitter uses unique availability timestamps as the partition unit when available_at is present, otherwise unique event timestamps. Multiple quote records sharing a split timestamp cannot be divided across train/validation/test. Purge gaps are also counted in unique timestamps. Each Parquet partition receives its own checksum manifest, linked to the parent dataset checksum. The final test manifest is explicitly marked locked. The DQN CLI refuses to train unless the supplied manifest identifies the partition as train and its checksum matches the file.
+
+
+## Risk-based position sizing (initial utility only)
+
+The forex_ai.risk module provides a pure calculation for pip value in account currency and position units from account equity, risk fraction, stop distance, and quote-to-account conversion. It rounds units down to the broker's unit step and returns zero rather than rounding up beyond the minimum trade size. An optional maximum size can cap exposure.
+
+This utility is **not yet connected to the simulator or DQN**. It excludes commissions, spread, slippage, conversion spread, gaps, stop execution uncertainty, financing, margin, and broker-specific contract rules. A stop-distance estimate is not a guaranteed maximum loss. Do not treat this helper as production risk control until those mechanics are implemented and tested end-to-end.
