@@ -176,7 +176,7 @@ def write_deals(path, run_id="poc-001", symbol="EURUSD", rows=None, columns=DEAL
         [run_id, 102, 202, 301, symbol, 1704067260456, 1, 1, 0, 62026001, 0.01, 1.1003, -0.5, -0.2, 1.5, 0.0],
     ]
     with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream, delimiter="\\t")
+        writer = csv.writer(stream, delimiter="\t")
         writer.writerow(columns)
         writer.writerows(rows)
 
@@ -238,7 +238,7 @@ def test_tester_completion_requires_terminal_exit_marker_and_html_report(tmp_pat
     completion.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "complete-001", "symbol": "EURUSD@",
-        "period_seconds": 60, "steps": 50, "deals_logged": 2,
+        "period_seconds": 60, "steps": 50, "deals_logged": 2, "tester_deals": 2,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 1.25,
     }))
@@ -261,7 +261,7 @@ def test_tester_completion_rejects_missing_marker_wrong_symbol_and_bad_report(tm
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "poc-001", "symbol": "EURUSD@", "period_seconds": 60,
-        "steps": 10, "deals_logged": 0, "tester_deals": 0, "first_tick_time": 1704067200,
+        "steps": 10, "deals_logged": 0, "tester_deals": 0, "tester_deals": 0, "first_tick_time": 1704067200,
         "last_tick_time": 1704067260, "tester_profit": 0.0,
     }))
     report = tmp_path / "report.htm"
@@ -289,7 +289,7 @@ def test_finalize_requires_all_artifacts_and_reconciles_counts(tmp_path):
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "final-001", "symbol": "EURUSD", "period_seconds": 60,
-        "steps": 2, "deals_logged": 2, "tester_deals": 2,
+        "steps": 2, "deals_logged": 2, "tester_deals": 2, "tester_deals": 2,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 1.25,
     }))
@@ -322,7 +322,7 @@ def test_finalize_rejects_mismatched_deal_count(tmp_path):
     marker.write_text(json.dumps({
         "schema_version": 1, "status": "tester_completed",
         "run_id": "final-002", "symbol": "EURUSD", "period_seconds": 60,
-        "steps": 2, "deals_logged": 1, "tester_deals": 1,
+        "steps": 2, "deals_logged": 1, "tester_deals": 1, "tester_deals": 1,
         "first_tick_time": 1704067200, "last_tick_time": 1704067260,
         "tester_profit": 0.0,
     }))

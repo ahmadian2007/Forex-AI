@@ -371,7 +371,7 @@ def ingest_deal_file(source: str | Path, run_dir: str | Path) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     tickets: set[int] = set()
     with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter="\\t")
+        reader = csv.DictReader(stream, delimiter="\t")
         if tuple(reader.fieldnames or ()) != DEAL_COLUMNS:
             raise MT5TesterError("deal ledger header does not match schema v1")
         for line_number, raw in enumerate(reader, start=2):

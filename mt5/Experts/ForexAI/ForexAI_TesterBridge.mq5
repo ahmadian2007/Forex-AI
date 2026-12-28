@@ -216,7 +216,8 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,
 
 double OnTester()
 {
-   double tester_profit = TesterStatistics(STAT_PROFIT);\n   double tester_deals = TesterStatistics(STAT_DEALS);
+   double tester_profit = TesterStatistics(STAT_PROFIT);
+   double tester_deals = TesterStatistics(STAT_DEALS);
    int marker = FileOpen("ForexAI\\" + InpRunId + "_completion.json",
                          FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(marker == INVALID_HANDLE)
@@ -229,10 +230,10 @@ double OnTester()
          "{\"schema_version\":1,\"status\":\"tester_completed\","
          "\"run_id\":\"%s\",\"symbol\":\"%s\","
          "\"period_seconds\":%d,\"steps\":%I64d,"
-         "\"deals_logged\":%I64d,\"first_tick_time\":%I64d,"
+         "\"deals_logged\":%I64d,\"tester_deals\":%.0f,\"first_tick_time\":%I64d,"
          "\"last_tick_time\":%I64d,\"tester_profit\":%.10f}",
          InpRunId, _Symbol, PeriodSeconds(_Period), g_step, g_deals_count,
-         g_first_tick_time, g_last_tick_time, tester_profit);
+         tester_deals, g_first_tick_time, g_last_tick_time, tester_profit);
       FileWriteString(marker, payload);
       FileFlush(marker);
       FileClose(marker);
