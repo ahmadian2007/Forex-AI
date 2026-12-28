@@ -1,0 +1,75 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from forex_ai.simulator import QuoteTradingSimulator
+
+
+def tape(n=50):
+    timestamps = pd.date_range("2024-01-01", periods=n, freq="min", tz="UTC")
+    mid = 1.1000 + np.arange(n) * 0.0001
+    return pd.DataFrame({
+        "timestamp": timestamps,
+        "bid": mid - 0.00005,
+        "ask": mid + 0.00005,
+    })
+
+
+def test_observation_shape_and_reset_are_deterministic():
+    env = QuoteTradingSimulator(tape(), lookback=10)
+    first, info = env.reset()
+    again, info_again = env.reset()
+    assert first.shape == (22,)
+    np.testing.assert_array_equal(first, again)
+    assert info["timestamp"] == info_again["timestamp"]
+
+
+def test_decision_fills_only_on_next_quote():
+    quotes = tape()
+    env = QuoteTradingSimulator(quotes, lookback=5, units=1000)
+    _, _, _, _, info = env.step(1)
+    assert info["decision_time"] == quotes.timestamp.iloc[5]
+    assert info["fill_time"] == quotes.timestamp.iloc[6]
+    assert info["events"][0]["event"] == "open"
+
+
+def test_long_position_mark_to_market_uses_bid():
+    env = QuoteTradingSimulator(tape(), lookback=5, units=1000)
+    env.step(1)
+    _, reward, _, _, info = env.step(0)
+    assert info["position"] == "long"
+    assert reward > 0
+
+
+def test_switching_direction_closes_then_opens_at_next_quote():
+    env = QuoteTradingSimulator(tape(), lookback=5, units=1000)
+    env.step(1)
+    _, _, _, _, info = env.step(2)
+    assert [event["event"] for event in info["events"]] == ["close", "open"]
+    assert info["position"] == "short"
+
+
+def test_flat_action_closes_open_position():
+    env = QuoteTradingSimulator(tape(), lookback=5, units=1000)
+    env.step(1)
+    _, _, _, _, info = env.step(3)
+    assert info["position"] is None
+    assert info["events"][0]["event"] == "close"
+
+
+def test_future_mutation_does_not_change_current_observation():
+    original = tape()
+    mutated = original.copy()
+    cutoff = 25
+    mutated.loc[cutoff + 1:, ["bid", "ask"]] += 0.2
+    env_a = QuoteTradingSimulator(original, lookback=10)
+    env_b = QuoteTradingSimulator(mutated, lookback=10)
+    obs_a, _ = env_a.reset()
+    obs_b, _ = env_b.reset()
+    np.testing.assert_array_equal(obs_a, obs_b)
+
+
+def test_invalid_action_is_rejected():
+    env = QuoteTradingSimulator(tape(), lookback=5)
+    with pytest.raises(ValueError):
+        env.step(9)
