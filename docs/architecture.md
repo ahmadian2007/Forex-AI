@@ -54,7 +54,7 @@ The simulator is deliberately limited: it does not yet model account-currency co
 
 ## Baselines and evaluation
 
-The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
+The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Any remaining position is forcibly liquidated at the episode boundary using the executable quote side and close commission; this terminal liquidation is reported as an explicit event. Exposure is measured over the decision-to-fill interval, not merely from the post-step position. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
 
 
 ## Training and experiment artifacts
