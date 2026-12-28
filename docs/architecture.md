@@ -51,6 +51,24 @@ The optional MT5 package lives under `forex_ai.brokers.mt5` and is intentionally
 
 Historical MT5 event timestamps alone cannot establish when a quote was received by the strategy. Therefore, MT5 historical replay must not be described as proof of zero-latency execution or used to claim exact live fillability. Broker symbol metadata and source provenance must accompany imported data. A demo execution adapter is a separate future milestone and remains gated on complete account/margin/financing/stop execution accounting and independent risk controls.
 
+## MT5 Strategy Tester as historical execution engine
+
+The preferred direction is to use the native MT5 Strategy Tester for historical execution where its broker feed and tester settings meet the experiment's requirements, rather than recreating a complete broker simulator in Python. Python remains responsible for experiment orchestration, policy training, evaluation, provenance, and artifact management. The Strategy Tester runs MQL5 Expert Advisors, not Python policies directly, so an MQL5 bridge EA is required.
+
+The bridge EA will load a frozen policy artifact (ONNX is the first candidate to validate), construct causal observations, execute actions through tester trade functions, and record detailed transitions/deals. Python will launch isolated tester passes, ingest and verify telemetry/reports, calculate or verify rewards, and train the next policy between passes. This is iterative batch RL: the policy remains fixed during a tester pass and changes only between passes. Do not assume Python can synchronously update the policy on every simulated tick or that tester agents can access a shared Python process/network service.
+
+Use tester reports and TesterStatistics for account-level metrics, OnTester for a custom pass criterion, and optimization frames only for compact custom summaries. Detailed RL transitions require an explicit EA telemetry format. Keep each run/pass output isolated and hash the EA, policy, config, and data provenance.
+
+The official MT5 documentation describes EA-based testing, custom OnTester criteria, tester statistics and optimization frames:
+- https://www.mql5.com/en/docs/runtime/testing
+- https://www.mql5.com/en/docs/event_handlers/ontester
+- https://www.mql5.com/en/docs/common/testerstatistics
+- https://www.mql5.com/en/docs/optimization_frames
+
+The terminal's tester automation mechanism must be selected based on the installed terminal build. Do not assume the standard Python MetaTrader5 package itself launches Strategy Tester jobs. A proof of concept must first launch one deterministic test and collect its report/journal/telemetry without manual interaction after initial terminal setup.
+
+MT5 tester results are broker- and configuration-specific, not guaranteed live fills. Validate real-tick coverage, spread, commission, swap, account currency, leverage, execution delay, symbol settings, and relevant execution limitations. Keep train, validation, and locked test dates strictly chronological. Never update policy weights or select hyperparameters using locked-test outcomes.
+
 ## Baselines and evaluation
 
 The Gymnasium adapter exposes four discrete actions: hold, target long, target short, and flat. The current simulator uses fixed position units and quote-currency account accounting. Any remaining position is forcibly liquidated at the episode boundary using the executable quote side and close commission; this terminal liquidation is reported as an explicit event. Exposure is measured over the decision-to-fill interval, not merely from the post-step position. Baseline policies include no-trade, buy-and-hold, and seeded random actions. Evaluation reports net equity return, maximum drawdown, per-step Sharpe/Sortino, CVaR, closed-trade expectancy/profit factor, exposure, turnover, and holding duration. Annualized ratios are emitted only when the caller supplies a defensible periods-per-year value for regular sampling.
