@@ -169,8 +169,9 @@ def evaluate_policy(
         holding_steps=holding_steps,
         periods_per_year=periods_per_year,
     )
+    simulator = getattr(env, "simulator", env)
     metrics["steps"] = steps
-    metrics["open_position_at_end"] = env.position is not None
+    metrics["open_position_at_end"] = simulator.position is not None
     metrics["equity_curve"] = equity
     metrics["closed_trade_pnls"] = closed_trade_pnls
     return metrics
