@@ -30,6 +30,8 @@ environment:
   position_sizing: fixed_units
   units: 1000
   lookback: 20
+  random_start: true
+  episode_length: 256
   commission_quote_per_unit_per_side: 0.0
   slippage_price: 0.0
   allow_short: true
