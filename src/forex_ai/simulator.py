@@ -47,6 +47,9 @@ class QuoteTradingSimulator:
         lookback: int = 20,
         commission_quote_per_unit_per_side: float = 0.0,
         slippage_price: float = 0.0,
+        random_start: bool = False,
+        episode_length: int | None = None,
+        seed: int = 42,
     ) -> None:
         validate_quotes(quotes)
         if not math.isfinite(initial_balance) or initial_balance <= 0:
@@ -59,8 +62,18 @@ class QuoteTradingSimulator:
             raise ValueError("commission must be finite and non-negative")
         if not math.isfinite(slippage_price) or slippage_price < 0:
             raise ValueError("slippage must be finite and non-negative")
+        if not isinstance(random_start, bool):
+            raise ValueError("random_start must be boolean")
+        if episode_length is not None and (
+            not isinstance(episode_length, int) or episode_length <= 0
+        ):
+            raise ValueError("episode_length must be a positive integer or None")
+        if random_start and episode_length is None:
+            raise ValueError("random_start requires a finite episode_length")
         if len(quotes) <= lookback:
             raise ValueError("quotes must contain more rows than lookback")
+        if episode_length is not None and lookback + episode_length >= len(quotes):
+            raise ValueError("quotes are too short for lookback plus episode_length")
 
         self._quotes = quotes.reset_index(drop=True).copy()
         self._availability_col = "available_at" if "available_at" in self._quotes.columns else "timestamp"
@@ -78,10 +91,25 @@ class QuoteTradingSimulator:
         self.lookback = lookback
         self.commission_rate = float(commission_quote_per_unit_per_side)
         self.slippage = float(slippage_price)
+        self.random_start = random_start
+        self.episode_length = episode_length
+        self._rng = np.random.default_rng(seed)
         self.reset()
 
-    def reset(self) -> tuple[np.ndarray, dict]:
-        self.index = self.lookback
+    def reset(self, *, seed: int | None = None) -> tuple[np.ndarray, dict]:
+        if seed is not None:
+            self._rng = np.random.default_rng(seed)
+        if self.random_start:
+            max_start = len(self._quotes) - int(self.episode_length) - 1
+            self.index = int(self._rng.integers(self.lookback, max_start + 1))
+        else:
+            self.index = self.lookback
+        self.episode_start = self.index
+        self.episode_end = (
+            min(self.index + self.episode_length, len(self._quotes) - 1)
+            if self.episode_length is not None
+            else len(self._quotes) - 1
+        )
         self.cash = self.initial_balance
         self.position: _Position | None = None
         self.total_commission = 0.0
@@ -160,6 +188,9 @@ class QuoteTradingSimulator:
         return {
             "timestamp": row["timestamp"],
             "available_at": self._availability.iloc[self.index],
+            "index": self.index,
+            "episode_start": self.episode_start,
+            "episode_end": self.episode_end,
             "cash": float(self.cash),
             "equity": float(self._equity(row)),
             "position": None if self.position is None else self.position.side,
@@ -172,9 +203,9 @@ class QuoteTradingSimulator:
             raise RuntimeError("episode is finished; call reset()")
         if action not in (0, 1, 2, 3):
             raise ValueError("action must be 0=hold, 1=long, 2=short, or 3=flat")
-        if self.index >= len(self._quotes) - 1:
+        if self.index >= self.episode_end:
             self.done = True
-            raise RuntimeError("no quote remains after the current decision")
+            raise RuntimeError("episode has no quote remaining after the current decision")
 
         previous_row = self._quotes.iloc[self.index]
         previous_equity = self._equity(previous_row)
@@ -202,7 +233,7 @@ class QuoteTradingSimulator:
         self.index = next_index
         new_equity = self._equity(fill_row)
         reward = (new_equity - previous_equity) / self.initial_balance
-        self.done = self.index == len(self._quotes) - 1
+        self.done = self.index == self.episode_end
         info = self._info()
         info.update({
             "decision_time": decision_time,
