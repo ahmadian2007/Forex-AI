@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Local data and sensitive credentials
+data/raw/
+data/processed/
+data/datasets/
+*.parquet
+*.csv
+*.feather
+*.db
+*.sqlite
+
+# Training outputs
+models/checkpoints/
+models/approved/
+experiments/
+mlruns/
+runs/
+*.pt
+*.pth
+*.zip
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
