@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from forex_ai.data import load_quotes, quote_diagnostics, verify_dataset_manifest, write_parquet_dataset
+from forex_ai.data import (load_quotes, quote_diagnostics, verify_dataset_manifest, write_chronological_splits, write_parquet_dataset)
 
 
 def sample_quotes():
@@ -74,3 +74,40 @@ def test_manifest_verification_detects_modified_dataset(tmp_path):
     path.write_bytes(path.read_bytes() + b"tampered")
     with pytest.raises(ValueError, match="checksum"):
         verify_dataset_manifest(path, manifest_path)
+
+
+def test_chronological_partitions_preserve_order_and_lock_test(tmp_path):
+    source = tmp_path / "source.parquet"
+    source_manifest = write_parquet_dataset(
+        sample_quotes().loc[sample_quotes().index.repeat(25)].reset_index(drop=True),
+        source, provider="fixture", instrument="EURUSD",
+        source_reference="synthetic", license_notes="Synthetic test data",
+    )
+    frame = load_quotes(source)
+    splits = write_chronological_splits(
+        frame, tmp_path / "splits", source_data_path=source,
+        source_manifest_path=source_manifest,
+        train_fraction=0.6, validation_fraction=0.2, test_fraction=0.2,
+        purge_bars=1,
+    )
+    train = load_quotes(splits["train"][0])
+    validation = load_quotes(splits["validation"][0])
+    test = load_quotes(splits["test"][0])
+    assert train.timestamp.max() < validation.timestamp.min()
+    assert validation.timestamp.max() < test.timestamp.min()
+    test_manifest = verify_dataset_manifest(*splits["test"])
+    assert test_manifest["extra_metadata"]["final_test_locked"] is True
+
+
+def test_chronological_partitions_require_verified_source(tmp_path):
+    source = tmp_path / "source.parquet"
+    source_manifest = write_parquet_dataset(
+        sample_quotes(), source, provider="fixture", instrument="EURUSD",
+        source_reference="synthetic", license_notes="Synthetic test data",
+    )
+    source.write_bytes(source.read_bytes() + b"changed")
+    with pytest.raises(ValueError, match="checksum"):
+        write_chronological_splits(
+            sample_quotes(), tmp_path / "splits", source_data_path=source,
+            source_manifest_path=source_manifest,
+        )
