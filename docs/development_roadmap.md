@@ -29,6 +29,7 @@
 - [x] Add no-trade, seeded-random and buy-and-hold baselines.
 - [x] Add episode metrics for net return, drawdown, risk, exposure, turnover and closed trades.
 - [x] Add an optional Stable-Baselines3 DQN training helper with configuration, metadata, model checkpoints and replay-buffer saving/resumption.
+- [x] Add reproducible randomized finite training windows while keeping evaluation on full chronological partitions.
 - [x] Add a CLI that accepts only a manifest-marked training partition.
 - [x] Add an optional CPU DQN smoke-training workflow.
 - [x] Add validation evaluation CLI with parent-dataset provenance checks and explicit confirmation for locked final-test evaluation.
