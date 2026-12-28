@@ -199,5 +199,5 @@ def export_sb3_policy_onnx(
                      "sb3_contrib": sb3_contrib_version, "onnx": onnx.__version__, "onnxruntime": ort.__version__},
     }
     manifest_path = destination / "export_manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return manifest_path

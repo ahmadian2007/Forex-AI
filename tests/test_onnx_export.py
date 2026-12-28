@@ -94,6 +94,7 @@ def test_ppo_onnx_export_passes_python_action_parity_on_validation_vectors(tmp_p
         train_env.close()
         validation_env.close()
 
+    assert export_manifest_path.read_bytes().endswith(b"\n")
     export_manifest = json.loads(export_manifest_path.read_text())
     assert export_manifest["python_onnx_parity"]["status"] == "passed"
     assert export_manifest["python_onnx_parity"]["vector_count"] == len(vectors)
