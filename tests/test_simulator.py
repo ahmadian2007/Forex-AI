@@ -90,3 +90,32 @@ def test_simulator_rejects_out_of_order_availability_times():
     quotes.loc[10, "available_at"] = quotes.loc[0, "available_at"] - pd.Timedelta(seconds=1)
     with pytest.raises(ValueError, match="sorted"):
         QuoteTradingSimulator(quotes, lookback=5)
+
+
+def test_random_training_windows_are_seed_reproducible():
+    env = QuoteTradingSimulator(
+        tape(200), lookback=10, random_start=True, episode_length=30,
+    )
+    _, first = env.reset(seed=1234)
+    _, second = env.reset(seed=1234)
+    assert first["index"] == second["index"]
+    assert first["episode_end"] == first["episode_start"] + 30
+
+
+def test_random_training_episode_stops_at_its_window_boundary():
+    env = QuoteTradingSimulator(
+        tape(200), lookback=10, random_start=True, episode_length=15,
+    )
+    _, info = env.reset(seed=7)
+    for _ in range(15):
+        _, _, terminated, truncated, info = env.step(0)
+    assert terminated is True
+    assert truncated is False
+    assert info["index"] == info["episode_end"]
+    with pytest.raises(RuntimeError, match="finished"):
+        env.step(0)
+
+
+def test_random_start_requires_finite_episode_length():
+    with pytest.raises(ValueError, match="episode_length"):
+        QuoteTradingSimulator(tape(100), lookback=10, random_start=True)
