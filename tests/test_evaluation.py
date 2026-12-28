@@ -34,7 +34,8 @@ def test_buy_and_hold_baseline_opens_one_position():
     env = QuoteTradingSimulator(tape(), lookback=10)
     result = evaluate_policy(env, BuyAndHoldPolicy())
     assert result["net_return"] > 0
-    assert result["open_position_at_end"] is True
+    assert result["open_position_at_end"] is False
+    assert result["closed_trade_count"] == 1
     assert result["exposure_fraction"] > 0
 
 
