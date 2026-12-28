@@ -1,0 +1,136 @@
+# MT5 Strategy Tester as the historical execution engine
+
+## Decision
+
+Use the native MetaTrader 5 Strategy Tester as the preferred historical market/execution simulator where its broker feed and tester settings are suitable. Keep Python as the research coordinator, RL trainer, experiment tracker, and evaluator. Do not spend the early project budget recreating a complete tick-generation, order-execution, spread, commission, swap, and account simulator unless MT5 proves inadequate for a specific research requirement.
+
+The Strategy Tester does not execute Python agents directly. It tests MQL5 programs (normally Expert Advisors). Therefore, Python and the tester require a deliberate bridge. See the official MQL5 testing documentation and the MQL5 discussion confirming that Python scripts are not themselves run by the Strategy Tester:
+- https://www.mql5.com/en/docs/runtime/testing
+- https://www.mql5.com/en/forum/393357/page38
+
+## Proposed division of responsibilities
+
+### Python / Forex-AI
+- Own the experiment configuration, random seeds, dataset/period manifests, training code, policy versioning, evaluation and reports.
+- Train DQN/PPO or other selected agents using collected transitions and rewards.
+- Export inference policies to a supported portable format (initial candidate: ONNX) with a versioned observation/action schema.
+- Launch or request MT5 test jobs, monitor completion, ingest results, validate provenance, and decide whether a new training iteration is allowed.
+- Keep chronological train/validation/locked-test partitions outside the optimization loop. The locked test is never used for weight updates or hyperparameter selection.
+
+### MQL5 bridge Expert Advisor
+- Be the executable tested by the Strategy Tester.
+- Construct exactly the documented policy observation from information available at the simulated decision time.
+- Load a frozen, versioned inference model (ONNX is a candidate; verify target terminal build/runtime and supported operators in a proof of concept).
+- Execute the selected action using MT5 trading functions inside the tester.
+- Enforce action validity and hard safety limits independently of the Python policy.
+- Record observation, action, decision timestamp, fill/deal events, reward components, and episode termination data in a versioned, machine-readable format.
+- Emit a compact summary from OnTester()/TesterStatistics and, where useful, custom optimization frames.
+
+## Iterative RL training loop
+
+1. Python creates a run manifest: source/terminal/broker identity, symbol, timeframe, tester model, date range, account currency, deposit, leverage, execution delay, costs/settings, policy hash, observation schema, action schema, and random seed.
+2. Python trains or selects a frozen policy checkpoint and exports it for MQL5 inference.
+3. The orchestrator creates the MT5 tester configuration and starts one or more controlled passes.
+4. The EA runs in the Strategy Tester, obtains observations from the simulated market, asks its frozen policy for actions, and executes trades through the tester.
+5. The EA records transitions and terminal outcomes. MT5 reports provide account/trade statistics; the EA log provides the detailed RL transition stream that ordinary reports do not contain.
+6. Python validates the returned artifacts and their hashes, reconstructs rewards/episodes, checks chronology and schema, then trains the next policy.
+7. Repeat on training periods only. Select checkpoints using a separate chronological validation period. Evaluate the final frozen model once on the locked test period.
+8. Compare against no-trade, buy-and-hold, simple rule-based and other baseline policies under identical tester settings.
+
+This is batch/iterative RL: the policy is frozen during each tester pass, then updated between passes. It is not assumed that Python updates neural-network weights synchronously on every simulated tick.
+
+## Why not call Python directly for every simulated tick?
+
+The Strategy Tester executes MQL5 EAs in testing agents and may distribute optimization passes across local/remote agents. A Python process, socket, or shared mutable model is not a safe assumption inside that execution sandbox. Per-tick cross-process communication would also add large overhead and make results harder to reproduce. Prefer self-contained inference in the EA and immutable input/output artifacts per pass.
+
+A future proof of concept may compare:
+- ONNX inference inside MQL5 (preferred first candidate);
+- a simpler exported policy representation for discrete actions;
+- file-based batch exchange between independent tester passes.
+
+Do not rely on external network access or shared writable files from distributed tester agents. Begin with one local agent and isolated run directories. Add parallel optimization only after artifact isolation and deterministic result collection are demonstrated.
+
+## MT5 test configuration and outputs
+
+Use a generated, version-controlled template for the terminal's Strategy Tester configuration and EA input file. Configuration should explicitly set:
+- EA path and input file;
+- symbol and timeframe;
+- start/end dates and forward-test settings;
+- tick model, preferring real ticks when suitable history is available;
+- deposit and account currency;
+- leverage and execution delay;
+- broker/server identity and relevant symbol settings;
+- report output path and unique run ID.
+
+Use the terminal's supported tester automation mechanism for the installed build. Depending on the terminal version and environment, this may be the official tester automation/MCP capability or a generated tester configuration passed to the terminal. Do not assume the standard Python MetaTrader5 package itself exposes Strategy Tester execution controls.
+
+Capture:
+- tester report and terminal/build metadata;
+- EA build/source hash and policy artifact hash;
+- complete input/configuration;
+- trades/deals and account statistics;
+- detailed transition/episode log;
+- tester journal and errors;
+- data coverage and test completion status.
+
+Use unique output folders per pass; never allow parallel agents to write the same file. Treat incomplete, failed, or schema-mismatched output as a failed run, not as zero-return performance.
+
+## RL transition and reward contract
+
+The bridge must define a stable schema before model training. At minimum, each transition should contain:
+- run_id, episode_id, step_id;
+- event/decision timestamp and the source of each observation;
+- observation vector and schema version;
+- action and action mask/validity;
+- fill timestamp, requested action, actual fill/deal information;
+- realized and unrealized account equity, costs and financing components;
+- reward and its exact calculation/version;
+- terminated/truncated flags and termination reason;
+- policy artifact hash and EA version.
+
+Do not label event time as quote receive/availability time. Do not expose future tester data to the EA observation. Rewards can be computed only when their economic outcome becomes observable. Include mark-to-market equity consistently; do not train only on closed-trade outcomes if that creates inconsistent delayed reward handling.
+
+## Tester realism: what it does and does not guarantee
+
+MT5 can simulate trades using the selected broker's available historical data and tester configuration, including real-tick testing where history is available. The tester can use configured deposit, leverage, execution delay and broker symbol properties. Its reports and TesterStatistics provide standard performance statistics; OnTester supports custom optimization criteria, and optimization frames can carry compact custom results.
+
+However, Strategy Tester results are not universal ground truth:
+- historical data availability, quality, and real-tick coverage vary by broker, symbol and date;
+- tester modeling and execution settings affect fills;
+- historical spread and liquidity do not guarantee future execution quality;
+- slippage, latency, market impact, requotes, partial fills, liquidity gaps and broker-specific live behavior may not be reproduced exactly;
+- swap, commission, contract specifications and account-currency conversion must be checked against the selected broker/server and report;
+- a broker's tester may use simplified or configured assumptions for some execution conditions.
+
+Record all tester settings and validate important assumptions against demo-forward results. Do not describe a backtest as live-equivalent without evidence.
+
+## Preventing leakage and overfitting
+
+- Only use the EA's current tester-visible state at each simulated decision event.
+- Avoid features calculated using a completed bar before its close or a same-close fill that was not actually executable after the decision.
+- Fit normalization and feature transforms on training data only.
+- Train/update only on training dates.
+- Use chronological validation for checkpoint/hyperparameter selection.
+- Keep a locked chronological test untouched until the full model-selection process is complete.
+- Use walk-forward folds and cost/stress sensitivity; MT5 genetic optimization is not a substitute for out-of-sample validation.
+- Never let the agent observe future tester statistics, future equity, future trades, or end-of-run summaries.
+- Add mutation tests and EA-level assertions that alter future history while verifying earlier observations remain unchanged.
+
+## Implementation stages
+
+1. **Tester automation proof of concept:** create a minimal MQL5 EA, compile it, launch a single deterministic test on a chosen symbol/period, and reliably collect its report and exit status.
+2. **Structured telemetry:** write a versioned transition/trade log plus OnTester summary; round-trip parse it in Python and verify hashes, row counts, timestamps and accounting.
+3. **Policy inference:** export a tiny deterministic Python policy to ONNX (or another validated format), load it in MQL5, and prove identical observations produce equivalent actions.
+4. **Closed-loop training prototype:** run frozen-policy episodes, ingest transitions, train a small DQN, export the next checkpoint, and repeat on training-only dates.
+5. **Validation harness:** chronological validation, locked test, baseline comparison, leakage tests and reproducibility.
+6. **Broker-specific realism audit:** compare tester assumptions and outputs with the actual demo account, including symbol specs, costs, financing, fills and account-currency accounting.
+7. **Only then** consider demo execution/live integration. Live trading remains separately gated and is not enabled by a successful Strategy Tester run.
+
+## Acceptance criteria for the proof of concept
+
+- A clean Windows machine with a documented MT5 terminal/build can run a test without manual GUI interaction after initial terminal setup, or clearly report which setup step still requires a human.
+- A unique run directory contains config, EA/policy hashes, report, journal, transition log and a machine-readable summary.
+- Repeating a deterministic test with identical inputs produces identical actions and materially identical outputs within documented MT5 determinism limits.
+- Python rejects missing, truncated, duplicate, out-of-order, wrong-run or wrong-schema artifacts.
+- A future-data mutation test confirms the EA's earlier observations/actions do not change.
+- A test failure never silently becomes a successful training sample.
