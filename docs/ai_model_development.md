@@ -87,7 +87,7 @@ Do not deploy an ONNX file until the exact network exports successfully and MQL5
 2. Read the WMMARKETS demo profile from the connected terminal. The launch gate now requires the exact `WMMarkets-Demo` server, `EURUSD@` symbol, connected terminal build, demo account, account currency/leverage, tick values, volume limits and a compiled EA hash. Commission schedules and swap/accounting reconciliation still require broker-specific evidence.
 3. DQN, QR-DQN and PPO training candidates are implemented with train-only manifests, reproducible metadata and checkpoint artifacts.
 4. Shared deterministic evaluation, seeded purged walk-forward orchestration, cross-model comparison reports and validation-only cost stress are implemented. The end-to-end synthetic CPU integration workflow passes; real-market experiments, multiple real-data seeds and empirical strategy selection remain pending until verified WMMARKETS data is available.
-5. Add frozen model export and Python/MQL5 feature/action parity tests only after the exact inference architecture and observation contract are frozen.
+5. Frozen DQN/QR-DQN/PPO ONNX export and Python parity are implemented. The MQL5 runtime parity harness and verification workflow are implemented; target MetaEditor compilation, terminal runtime parity, and live-tick feature/action/accounting parity are the remaining deployment gates.
 
 ## Safety boundary
 
