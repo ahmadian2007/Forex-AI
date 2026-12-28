@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from forex_ai.data import load_quotes, quote_diagnostics, write_parquet_dataset
+from forex_ai.data import load_quotes, quote_diagnostics, verify_dataset_manifest, write_parquet_dataset
 
 
 def sample_quotes():
@@ -61,3 +61,16 @@ def test_parquet_manifest_has_checksum_and_provenance(tmp_path):
             source_reference="fixture",
             license_notes="Synthetic test data",
         )
+
+
+def test_manifest_verification_detects_modified_dataset(tmp_path):
+    path = tmp_path / "EURUSD.parquet"
+    manifest_path = write_parquet_dataset(
+        sample_quotes(), path, provider="fixture", instrument="EURUSD",
+        source_reference="synthetic", license_notes="Synthetic test data",
+    )
+    manifest = verify_dataset_manifest(path, manifest_path)
+    assert manifest["instrument"] == "EURUSD"
+    path.write_bytes(path.read_bytes() + b"tampered")
+    with pytest.raises(ValueError, match="checksum"):
+        verify_dataset_manifest(path, manifest_path)
