@@ -1,0 +1,93 @@
+# AI Model Development Plan
+
+## Objective
+
+Build a reproducible family of research models for FX decision-making, then deploy frozen candidates to the MT5 Strategy Tester through a verified inference bridge. Models are research artifacts, not autonomous trading permissions. No model may submit live orders.
+
+## Current baseline
+
+The repository already contains an optional Stable-Baselines3 DQN training path:
+
+- Gymnasium discrete actions: hold, target long, target short, target flat.
+- Causal trailing quote observations: lookback log returns, spread fractions, position, unrealized PnL, realized balance return, and episode horizon.
+- Training accepts only a manifest-marked training partition.
+- Run metadata records configuration, environment, package versions, dataset lineage and artifact hashes; final model and replay buffer support verified resume.
+- Validation is a separate chronological evaluation step; locked test requires explicit confirmation.
+
+This DQN is the first algorithmic baseline, not a validated trading strategy. The current Python simulator is deliberately incomplete (for example, no swap schedule, margin/stop-out, account-currency conversion, partial fills, or broker-specific execution constraints). Do not interpret its results as broker-realistic profitability.
+
+## Model family and build order
+
+### 1. DQN baseline — existing, maintain
+
+Purpose: establish a reproducible value-based RL baseline and test the training/evaluation/artifact pipeline.
+
+Required before using results for model selection:
+- Keep the observation schema and action meanings versioned.
+- Compare against no-trade, buy-and-hold, seeded-random and simple rule-based baselines.
+- Report net return, maximum drawdown, downside/tail risk, turnover, exposure, trade count, and cost sensitivity.
+- Run multiple seeds and chronological walk-forward folds.
+
+### 2. Distributional value model (QR-DQN) — next RL candidate
+
+Use SB3-Contrib QR-DQN as the next candidate rather than writing a new Q-learning implementation. It estimates a return distribution and may better expose downside-sensitive behavior than a point-value DQN.
+
+Gate:
+- Pin and test compatible Stable-Baselines3, SB3-Contrib, Gymnasium and PyTorch versions.
+- Keep the same causal environment/action contract for an apples-to-apples first comparison.
+- Add risk-sensitive action selection only as a separately versioned experiment; do not silently change the objective.
+- Compare across identical data folds, seeds, costs and evaluation code.
+
+### 3. PPO — policy-gradient comparator
+
+Add SB3 PPO after execution accounting and environment mechanics are strengthened. It is a useful independent algorithm family, not automatically superior to DQN. Use the same observation/action contract initially, then test a shared temporal feature extractor only as a controlled ablation.
+
+### 4. Temporal / recurrent models — later research
+
+Evaluate a causal 1D temporal CNN and recurrent policy (for example, RecurrentPPO) only after:
+- sequence construction is strictly trailing and tested against future-mutation leakage;
+- episode boundaries and hidden-state resets are correct;
+- train/validation/test windows are purged to prevent overlap leakage;
+- model complexity is justified by out-of-sample results.
+
+### 5. Supervised benchmarks — diagnostic, not execution policies
+
+Build simple logistic-regression and gradient-boosted benchmarks for next-horizon return/direction as diagnostic comparators. Their predictions must not be presented as expected trading profit. Convert predictions into a trading policy only in a separately evaluated experiment with costs, turnover and risk constraints.
+
+## MT5 inference contract
+
+Python remains responsible for training, experiment tracking, evaluation, checkpointing and model approval. MT5 Strategy Tester executes a frozen candidate through an MQL5 bridge.
+
+Every export must include:
+- model family, algorithm/library versions, architecture and action mapping;
+- model file SHA-256 and source commit;
+- dataset and train-partition manifest hashes;
+- feature/observation schema version, order, dtype, scaling and normalization parameters;
+- training configuration, random seeds and training-run ID;
+- validation folds, baseline comparisons, costs and risk metrics;
+- export format/opset and conversion tool versions;
+- parity-test results comparing Python and MQL5 outputs on a fixed test vector set.
+
+Do not deploy an ONNX file until the exact network exports successfully and MQL5 output parity is demonstrated within a documented numerical tolerance. A model artifact alone is not sufficient: feature parity, action parity and fail-closed behavior are mandatory.
+
+## Research and promotion gates
+
+1. **Data gate:** verified quote provenance, chronological splits, no leakage, known data rights.
+2. **Environment gate:** execution costs, broker symbol/account metadata, swap, margin and liquidation behavior modeled or explicitly excluded from the experiment.
+3. **Training gate:** train partition only; reproducible run metadata, seeds and checkpoints.
+4. **Selection gate:** validation/walk-forward only; multiple seeds; baseline and cost-stress comparisons.
+5. **Locked-test gate:** one final evaluation after the candidate and protocol are frozen. Never use locked-test results to tune the model.
+6. **MT5 gate:** compile the bridge, verify tester completion/report, reconcile deals and costs, and prove Python/MQL5 observation and action parity.
+7. **Demo gate:** separate explicit approval, independent risk limits, monitoring and kill switch. No automatic promotion to live trading.
+
+## Immediate implementation sequence
+
+1. Finish trustworthy MT5 tester completion detection and complete deal/cost telemetry.
+2. Strengthen the Python execution model and broker metadata for the WMMARKETS demo profile. Broker server is known as `WMMarkets-Demo`; symbol is exactly `EURUSD@`. Account currency, leverage, contract/tick values, volume constraints, commissions and swaps remain to be read from the user's terminal, not guessed.
+3. Add QR-DQN as the next controlled algorithm candidate with pinned optional dependencies and the existing train-only manifest checks.
+4. Add a common evaluation report so DQN and QR-DQN are compared on identical folds and metrics.
+5. Add frozen model export and Python/MQL5 parity tests only after the inference contract is stable.
+
+## Safety boundary
+
+All current work is research/backtesting. No live order submission, no automatic model promotion, and no claim of profitability. Keep credentials, account identifiers, raw tick dumps and large model artifacts out of Git by default.
