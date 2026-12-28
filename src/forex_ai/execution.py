@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 import math
 
+import numpy as np
 import pandas as pd
 
 from .quotes import validate_quotes
