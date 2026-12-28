@@ -65,3 +65,8 @@ An optional Stable-Baselines3 DQN helper supports seeded configuration, periodic
 ## Data adapters and partition-aware evaluation
 
 Local CSV adapters are available for Dukascopy-node tick exports and HistData Generic ASCII ticks. They normalize to the common bid/ask quote schema while preserving source-specific timestamp semantics. Importers do not download data or infer data rights. The evaluation CLI accepts only validation or test partitions whose manifests share the same parent dataset checksum as the model's training partition; final-test use requires an explicit confirmation flag.
+
+
+## Training episode sampling
+
+Training can sample seeded random contiguous windows from the training partition. Each episode has a finite configured transition length, and the sampled start is constrained so the entire episode remains within that partition. Evaluation disables random starts and traverses the complete validation/test partition deterministically. This avoids repeatedly replaying only the same prefix of the training dataset while keeping validation and test data outside training.
