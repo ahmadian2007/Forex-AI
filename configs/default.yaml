@@ -1,0 +1,75 @@
+project:
+  name: forex-ai
+  timezone: UTC
+  seed: 42
+
+data:
+  provider: null  # choose only after coverage, terms, and quote quality review
+  instrument: EURUSD
+  price_type: bid_ask
+  timestamp_timezone: UTC
+  raw_dir: data/raw
+  processed_dir: data/processed
+  require_bid_ask: true
+  reject_crossed_quotes: true
+
+dataset:
+  train_fraction: 0.70
+  validation_fraction: 0.15
+  test_fraction: 0.15
+  chronological: true
+  purge_bars: 0  # set from maximum label/holding overlap once defined
+  fit_transforms_on_train_only: true
+  final_test_locked: true
+
+environment:
+  decision_frequency: bar_close
+  execution_timing: next_available_quote
+  initial_balance: 10000
+  leverage: 1
+  position_sizing: fixed_risk_budget
+  allow_short: true
+  include_spread: true
+  include_commission: true
+  include_slippage: true
+  include_swap: true
+  include_latency: true
+  margin_call_enabled: true
+
+agent:
+  algorithm: dqn
+  action_space: discrete_flat_long_short_close
+  policy: MlpPolicy
+  learning_rate: 0.0003
+  buffer_size: 100000
+  learning_starts: 1000
+  batch_size: 64
+  gamma: 0.99
+  train_frequency: 4
+  gradient_steps: 1
+  exploration_fraction: 0.20
+  exploration_final_eps: 0.05
+  total_timesteps: 100000
+
+evaluation:
+  metrics:
+    - net_return
+    - sharpe
+    - sortino
+    - max_drawdown
+    - calmar
+    - profit_factor
+    - expectancy
+    - turnover
+    - cvar
+  compare_no_trade: true
+  compare_random: true
+  compare_rule_based: true
+  walk_forward: true
+  stress_costs: true
+
+tracking:
+  output_dir: experiments
+  checkpoint_frequency: 10000
+  save_replay_buffer: true
+  log_level: INFO
