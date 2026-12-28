@@ -202,6 +202,7 @@ class MT5ReadOnlyClient:
         required_account = ("company", "server", "currency", "leverage", "trade_mode")
         required_symbol = (
             "name", "digits", "point", "trade_contract_size", "trade_tick_size",
+            "trade_tick_value", "trade_tick_value_profit", "trade_tick_value_loss",
             "volume_min", "volume_max", "volume_step", "trade_exemode",
             "trade_calc_mode", "swap_mode",
         )
@@ -228,6 +229,7 @@ class MT5ReadOnlyClient:
 
         positive_symbol_fields = (
             "point", "trade_contract_size", "trade_tick_size",
+            "trade_tick_value", "trade_tick_value_profit", "trade_tick_value_loss",
             "volume_min", "volume_max", "volume_step",
         )
         for field in positive_symbol_fields:
