@@ -46,6 +46,14 @@ Train a DQN using only the manifest-marked training partition:
 python scripts/train_dqn.py --train-data data/datasets/EURUSD/train.parquet --manifest data/datasets/EURUSD/train.parquet.manifest.json --output-dir experiments/EURUSD-dqn-001
 ```
 
+Evaluate on validation data for model selection:
+
+```bash
+python scripts/evaluate_dqn.py --model experiments/EURUSD-dqn-001/dqn_final.zip --run-metadata experiments/EURUSD-dqn-001/run_metadata.json --data data/datasets/EURUSD/validation.parquet --manifest data/datasets/EURUSD/validation.parquet.manifest.json --partition validation --output experiments/EURUSD-dqn-001/validation-results.json
+```
+
+Only after the research design and model selection are frozen, evaluate the locked test partition by adding `--partition test --confirm-final-test` and supplying the test partition files. The evaluation CLI checks that train/validation/test partitions share the same parent dataset and refuses an unconfirmed final-test evaluation.
+
 Resume by supplying both the saved model and matching replay buffer with `--resume-checkpoint` and `--resume-replay-buffer`. Use a new output directory for the resumed run.
 
 Run core tests:
