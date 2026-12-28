@@ -1,0 +1,40 @@
+# Forex-AI Architecture
+
+## Design goals
+
+1. **Causal correctness:** a policy decision at timestamp t may use only information observable by t. The simulator may hold future market data internally, but that data must never enter policy observations, feature transforms, reward calculations before realization, or model selection.
+2. **Execution realism:** decisions are made at a defined event time and filled only at a subsequently available executable quote. Long entries normally transact at ask and exits at bid; short entries transact at bid and exits at ask.
+3. **Net performance:** spread, commission, slippage, latency, financing/swap, gaps, and margin effects are explicit.
+4. **Reproducibility:** configuration, code revision, data version, random seeds, package versions, logs, metrics, and checkpoints are recorded.
+5. **Separation of concerns:** data, features, environment, policy, execution, evaluation, and live brokerage adapters have explicit interfaces.
+6. **Safe deployment:** research and live trading are separate applications. No trained policy can trade live merely because a training run completed.
+
+## Proposed layers
+
+- **Data ingestion:** source adapters, raw immutable files, UTC normalization, symbol metadata, bid/ask validation, provenance.
+- **Dataset construction:** chronological partitions, missing-data diagnostics, event-time alignment, train-only fitted transforms.
+- **Features:** causal rolling calculations; every feature records its availability timestamp and warm-up behavior.
+- **Execution model:** quote-aware fills, costs, order lifecycle, latency, slippage, financing, margin, stop-out, market closures and gaps.
+- **Environment:** Gymnasium-compatible state/action/reward API. Hidden future tape is simulator-only.
+- **Agents:** simple baselines first; DQN for discrete actions, PPO as a second candidate, recurrent or continuous-control algorithms only when justified.
+- **Evaluation:** fixed baselines, chronological holdouts, walk-forward tests, stress scenarios, risk and calibration metrics.
+- **Experiment tracking:** immutable run configuration, artifacts, checkpoints, and machine-readable results.
+- **Live adapter:** initially out of scope; later isolated behind a broker interface and independent risk controls.
+
+## Decision and execution timeline
+
+For a bar-based strategy, a feature derived from a completed bar becomes available only after that bar closes. If the policy acts on that close, the simulator must not grant a fill at the same close unless the order model demonstrates that the quote was executable after the decision. A conservative default is to execute at the next available quote/bar event with costs.
+
+For tick data, each quote has a source timestamp and receive/availability timestamp where available. Decisions use only quotes received by the decision time. If true availability cannot be reconstructed, document the approximation and test sensitivity.
+
+## Action-space progression
+
+Start with a transparent discrete action set: hold/flat, enter long, enter short, close long, close short. Invalid actions must be masked or handled deterministically and logged. Position sizing should initially be fixed or risk-budget based, not learned. Add continuous sizing only after execution and risk accounting are validated.
+
+## Reward
+
+Reward must reflect changes in marked-to-market account equity after realized and unrealized P&L and costs. Avoid rewards based on future returns or labels unavailable at decision time. Compare simple net-equity change with risk-aware alternatives; document scaling and avoid reward terms that hide catastrophic downside.
+
+## Model lifecycle
+
+Research checkpoint -> reproducible evaluation -> locked out-of-sample review -> paper-trading candidate -> explicit human approval -> controlled deployment. Keep approved models immutable and retain rollback capability. A new training run never automatically replaces a deployed model.
