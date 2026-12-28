@@ -25,9 +25,9 @@ def make_quotes(n=80):
 
 
 def make_env(**kwargs):
-    return GymnasiumQuoteTradingEnv(
-        make_quotes(), lookback=10, random_start=False, **kwargs
-    )
+    settings = {"lookback": 10, "random_start": False}
+    settings.update(kwargs)
+    return GymnasiumQuoteTradingEnv(make_quotes(), **settings)
 
 
 def test_evaluation_writes_hashed_full_partition_report(tmp_path):
