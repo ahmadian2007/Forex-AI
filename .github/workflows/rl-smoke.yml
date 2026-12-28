@@ -34,7 +34,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install stable-baselines3 sb3-contrib
+          pip install stable-baselines3 sb3-contrib onnx onnxruntime
       - name: Run DQN, QR-DQN, PPO and walk-forward CPU smoke tests
         env:
           PYTHONPATH: src

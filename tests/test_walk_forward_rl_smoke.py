@@ -16,6 +16,8 @@ from sb3_contrib import QRDQN
 from stable_baselines3 import DQN, PPO
 
 from forex_ai.data import write_parquet_dataset
+from forex_ai.gym_env import GymnasiumQuoteTradingEnv
+from forex_ai.onnx_export import collect_validation_observations, export_sb3_policy_onnx
 from forex_ai.ppo_training import PPOConfig, train_ppo
 from forex_ai.qrdqn_training import QRDQNConfig, train_qrdqn
 from forex_ai.training import DQNConfig, train_dqn
@@ -123,3 +125,34 @@ def test_dqn_qrdqn_ppo_complete_one_fold_seeded_walk_forward(tmp_path):
         result = report["models"][algorithm]
         assert result["aggregate"]["fold_count"] == 1
         assert len(list((tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower()).rglob("artifact_manifest.json"))) == 1
+
+
+        run_dir = tmp_path / "walk-forward-smoke" / "runs" / algorithm.lower() / "fold-01-seed-13"
+        artifact = json.loads((run_dir / "artifact_manifest.json").read_text())
+        model_path = run_dir / artifact["model_file"]
+        metadata_path = run_dir / "run_metadata.json"
+        validation_env = GymnasiumQuoteTradingEnv(
+            validation_frame, initial_balance=10_000.0, units=1_000.0,
+            lookback=5, commission_quote_per_unit_per_side=0.0,
+            slippage_price=0.0, random_start=False, episode_length=None,
+        )
+        if algorithm == "DQN":
+            exported_model = DQN.load(str(model_path), env=validation_env, device="cpu")
+        elif algorithm == "QRDQN":
+            exported_model = QRDQN.load(str(model_path), env=validation_env, device="cpu")
+        else:
+            exported_model = PPO.load(str(model_path), env=validation_env, device="cpu")
+        try:
+            vectors = collect_validation_observations(exported_model, validation_env, max_vectors=8)
+            export_manifest_path = export_sb3_policy_onnx(
+                exported_model, model_path, metadata_path, vectors,
+                validation_path, validation_manifest,
+                tmp_path / "onnx" / algorithm.lower(),
+                algorithm=algorithm, opset_version=14,
+            )
+        finally:
+            validation_env.close()
+        export_manifest = json.loads(export_manifest_path.read_text())
+        assert export_manifest["python_onnx_parity"]["status"] == "passed"
+        assert export_manifest["python_onnx_parity"]["mismatch_count"] == 0
+        assert export_manifest["mql5_parity"]["status"] == "not_run"

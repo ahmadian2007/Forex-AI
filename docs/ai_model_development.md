@@ -108,3 +108,21 @@ checks model hashes, source train-partition lineage, instrument, execution
 assumptions and chronological partition identity. A locked test additionally
 requires `--partition test --confirm-final-test`; it should be run only once
 after model selection and protocol freeze.
+
+
+## ONNX export and parity status
+
+`scripts/export_sb3_onnx.py` exports the deterministic discrete action for
+DQN, QR-DQN or PPO as a static batch-1 ONNX graph. It verifies the model hash
+and train/validation parent lineage, collects fixed validation-only
+observations, checks the ONNX graph, and requires exact Python-versus-ONNX
+action parity before writing the export manifest. The manifest records the
+observation schema/order, action mapping, tensor names/shapes/dtypes, opset,
+operator list, versions, hashes and parity-vector artifact.
+
+Install the optional exporter dependencies with
+`pip install -r requirements-onnx.txt`. This is not yet an MT5-approved model:
+the manifest deliberately marks MQL5 parity as `not_run`. The current MQL5
+baseline EA does not yet generate the Python observation vector; feature
+parity and target-terminal ONNX execution must be implemented and verified
+before any model inference is enabled in Strategy Tester.
