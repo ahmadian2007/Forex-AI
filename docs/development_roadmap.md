@@ -7,16 +7,20 @@
 - [ ] Select an initial data provider and document terms/provenance.
 
 ## Phase 1 — Data foundation
-- [ ] Define canonical quote/bar schemas and symbol metadata.
-- [ ] Implement ingestion adapters with immutable raw storage and checksums.
-- [ ] Validate timestamps, duplicates, crossed quotes, gaps, spread and session boundaries.
-- [ ] Add dataset manifests and reproducible chronological splits.
+- [x] Define canonical bid/ask quote schema and initial UTC validation.
+- [x] Add CSV/Parquet quote loading without silent sorting or repair.
+- [x] Add quote quality diagnostics and checksum/provenance manifests.
+- [ ] Implement provider-specific ingestion adapters and symbol metadata.
+- [ ] Expand gap, stale-quote, session, and source-specific quality diagnostics.
+- [x] Add reusable chronological splits with purge gaps.
 
 ## Phase 2 — Causal features and execution
-- [ ] Implement trailing-only feature pipeline and train-only transforms.
-- [ ] Build event-driven quote execution: bid/ask, costs, latency, slippage, swaps, margin and gaps.
-- [ ] Add unit tests for order lifecycle, P&L, pip value, position sizing and account equity.
-- [ ] Verify decision-to-fill timing.
+- [x] Implement trailing-only quote features and future-mutation leakage tests.
+- [x] Implement initial next-available-quote fills with bid/ask, commission and adverse slippage.
+- [x] Add a fixed-size single-position simulator with mark-to-market equity and quote-side close logic.
+- [x] Test decision-to-fill timing and availability-time ordering.
+- [ ] Add swap schedules, account-currency conversion, margin, leverage, liquidation, gaps and broker constraints.
+- [ ] Add pip-value, risk-based sizing, and broader account-equity tests.
 
 ## Phase 3 — Environment and baselines
 - [ ] Implement a Gymnasium environment with strict observation boundary.
