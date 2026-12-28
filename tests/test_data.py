@@ -78,9 +78,16 @@ def test_manifest_verification_detects_modified_dataset(tmp_path):
 
 def test_chronological_partitions_preserve_order_and_lock_test(tmp_path):
     source = tmp_path / "source.parquet"
+    timestamps = pd.date_range("2024-01-01", periods=100, freq="min", tz="UTC")
+    mid = 1.1 + range(100).__iter__().__class__ if False else None
+    base = pd.DataFrame({
+        "timestamp": timestamps,
+        "bid": [1.1 + i * 0.00001 for i in range(100)],
+        "ask": [1.1002 + i * 0.00001 for i in range(100)],
+    })
+    duplicated = base.loc[base.index.repeat(2)].reset_index(drop=True)
     source_manifest = write_parquet_dataset(
-        sample_quotes().loc[sample_quotes().index.repeat(25)].reset_index(drop=True),
-        source, provider="fixture", instrument="EURUSD",
+        duplicated, source, provider="fixture", instrument="EURUSD",
         source_reference="synthetic", license_notes="Synthetic test data",
     )
     frame = load_quotes(source)
@@ -95,6 +102,7 @@ def test_chronological_partitions_preserve_order_and_lock_test(tmp_path):
     test = load_quotes(splits["test"][0])
     assert train.timestamp.max() < validation.timestamp.min()
     assert validation.timestamp.max() < test.timestamp.min()
+    assert len(train) % 2 == 0 and len(validation) % 2 == 0 and len(test) % 2 == 0
     test_manifest = verify_dataset_manifest(*splits["test"])
     assert test_manifest["extra_metadata"]["final_test_locked"] is True
 
