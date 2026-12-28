@@ -12,9 +12,13 @@ import hashlib
 import importlib.metadata
 import json
 import math
+import os
 from pathlib import Path
 import platform
+import subprocess
 from typing import Any
+
+import pandas as pd
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,56 @@ def _version(distribution: str) -> str | None:
         return importlib.metadata.version(distribution)
     except importlib.metadata.PackageNotFoundError:
         return None
+
+
+def _git_revision() -> str | None:
+    revision = os.environ.get("GITHUB_SHA")
+    if revision:
+        return revision
+    repository_root = Path(__file__).resolve().parents[2]
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repository_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def _environment_metadata(env: Any) -> dict:
+    simulator = getattr(env, "simulator", env)
+    quotes = getattr(simulator, "_quotes", None)
+    availability = getattr(simulator, "_availability", None)
+    return {
+        "initial_balance": getattr(simulator, "initial_balance", None),
+        "units": getattr(simulator, "units", None),
+        "lookback": getattr(simulator, "lookback", None),
+        "commission_quote_per_unit_per_side": getattr(simulator, "commission_rate", None),
+        "slippage_price": getattr(simulator, "slippage", None),
+        "random_start": getattr(simulator, "random_start", None),
+        "episode_length": getattr(simulator, "episode_length", None),
+        "quote_row_count": None if quotes is None else int(len(quotes)),
+        "quote_start_utc": (
+            None if quotes is None or len(quotes) == 0
+            else pd.Timestamp(quotes["timestamp"].iloc[0]).isoformat()
+        ),
+        "quote_end_utc": (
+            None if quotes is None or len(quotes) == 0
+            else pd.Timestamp(quotes["timestamp"].iloc[-1]).isoformat()
+        ),
+        "availability_start_utc": (
+            None if availability is None or len(availability) == 0
+            else pd.Timestamp(availability.iloc[0]).isoformat()
+        ),
+        "availability_end_utc": (
+            None if availability is None or len(availability) == 0
+            else pd.Timestamp(availability.iloc[-1]).isoformat()
+        ),
+    }
 
 
 def train_dqn(
@@ -147,6 +201,8 @@ def train_dqn(
     model_file = model_path.with_suffix(".zip")
     metadata = {
         "algorithm": "DQN",
+        "code_revision": _git_revision(),
+        "environment": _environment_metadata(env),
         "model_sha256": hashlib.sha256(model_file.read_bytes()).hexdigest(),
         "replay_buffer_sha256": hashlib.sha256(replay_path.read_bytes()).hexdigest(),
         "policy": "MlpPolicy",
@@ -154,7 +210,9 @@ def train_dqn(
         "started_at_utc": started.isoformat(),
         "finished_at_utc": finished.isoformat(),
         "num_timesteps": int(model.num_timesteps),
+        "device": str(model.device),
         "python": platform.python_version(),
+        "platform": platform.platform(),
         "packages": {
             "stable-baselines3": _version("stable-baselines3"),
             "torch": _version("torch"),
