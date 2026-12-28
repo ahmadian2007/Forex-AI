@@ -46,7 +46,7 @@ class MT5TesterConfig:
     currency: str = "USD"
     leverage: str = "1:100"
     expert: str = "ForexAI\\ForexAI_TesterBridge"
-    model: int = 3  # MT5: every tick based on real ticks
+    model: int = 4  # MT5: every tick based on real ticks
     lots: float = 0.01
 
     def validate(self) -> None:
@@ -70,8 +70,8 @@ class MT5TesterConfig:
             raise MT5TesterError("currency must be a three-letter uppercase code")
         if not _LEVERAGE.fullmatch(self.leverage):
             raise MT5TesterError("leverage must have the form 1:N")
-        if self.model != 3:
-            raise MT5TesterError("the initial bridge requires MT5 real-tick model (3)")
+        if self.model != 4:
+            raise MT5TesterError("the initial bridge requires MT5 real-tick model (4)")
         if not self.expert or any(c in self.expert for c in "\r\n[]"):
             raise MT5TesterError("invalid Expert path")
 
@@ -106,7 +106,7 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
         "run_id": config.run_id,
         "status": "prepared",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_revision": None,
+        "source_revision": os.environ.get("FOREX_AI_GIT_SHA"),
         "config": asdict(config),
         "artifacts": {},
         "notes": [
@@ -128,20 +128,28 @@ def prepare_tester_run(config: MT5TesterConfig, output_root: str | Path) -> Path
         f"Deposit={config.deposit:.2f}",
         f"Currency={config.currency}",
         f"Leverage={config.leverage}",
+        "ExecutionMode=0",
+        "Optimization=0",
+        "UseCloud=0",
+        "Visual=0",
         "ForwardMode=0",
-        f"Report={run_dir / 'tester_report'}",
+        f"ExpertParameters={config.run_id}.set",
+        f"Report=ForexAI_{config.run_id}",
         "ReplaceReport=1",
         "ShutdownTerminal=1",
         "",
     ]
     (run_dir / "tester.ini").write_text("\n".join(ini), encoding="utf-8")
     (run_dir / "expert_inputs.set").write_text(
-        f"InpRunId={config.run_id}||0||0||0||N\n"
-        f"InpLots={config.lots:.8f}||0||0||0||N\n",
+        f"InpRunId={config.run_id}\n"
+        f"InpLots={config.lots:.8f}\n",
         encoding="ascii",
     )
     _append_event(run_dir / "events.jsonl", "run_prepared",
-                  run_id=config.run_id, config_sha256=sha256_file(run_dir / "manifest.json"))
+                  run_id=config.run_id, config_sha256=sha256_file(run_dir / "manifest.json"),
+                  tester_ini_sha256=sha256_file(run_dir / "tester.ini"),
+                  expert_inputs_sha256=sha256_file(run_dir / "expert_inputs.set"),
+                  source_revision=manifest["source_revision"])
     return run_dir
 
 
