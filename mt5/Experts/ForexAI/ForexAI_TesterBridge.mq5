@@ -58,7 +58,7 @@ int OnInit()
    }
    if(actual_currency != InpExpectedCurrency || actual_leverage != InpExpectedLeverage)
    {
-      PrintFormat("ForexAI: currency/leverage mismatch; currency=%s leverage=%d",
+      PrintFormat("ForexAI: currency/leverage mismatch; currency=%s leverage=%I64d",
                   actual_currency, actual_leverage);
       return INIT_FAILED;
    }
@@ -264,7 +264,7 @@ double OnTester()
          "{\"schema_version\":1,\"status\":\"tester_completed\","
          "\"run_id\":\"%s\",\"symbol\":\"%s\","
          "\"server\":\"%s\",\"currency\":\"%s\",\"leverage\":%I64d,"
-         "\"trade_mode\":%d,\"initial_deposit\":%.2f,"
+         "\"trade_mode\":%I64d,\"initial_deposit\":%.2f,"
          "\"period_seconds\":%d,\"steps\":%I64d,"
          "\"deals_logged\":%I64d,\"tester_deals\":%.0f,\"first_tick_time\":%I64d,"
          "\"last_tick_time\":%I64d,\"tester_profit\":%.10f}",
@@ -294,6 +294,6 @@ void OnDeinit(const int reason)
       FileClose(g_log);
       g_log = INVALID_HANDLE;
    }
-   PrintFormat("ForexAI: tester bridge stopped; run_id=%s steps=%d deals=%d reason=%d",
+   PrintFormat("ForexAI: tester bridge stopped; run_id=%s steps=%I64d deals=%I64d reason=%d",
                InpRunId, g_step, g_deals_count, reason);
 }

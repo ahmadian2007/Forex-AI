@@ -197,3 +197,8 @@ those values before accepting the report. The default expected server is
 WMMarkets-Demo; account currency, leverage, contract size, tick values, volume
 limits and other symbol conditions must come from the captured profile rather
 than assumptions.
+
+
+The run manifest stores the broker-profile SHA-256 and a copy of the sanitized
+profile. Finalization rechecks this checksum so a run cannot be detached from
+the broker conditions used to prepare it.

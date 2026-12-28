@@ -16,7 +16,7 @@
 - [ ] Expand gap, stale-quote, session, and source-specific quality diagnostics.
 - [x] Add reusable chronological splits with purge gaps.
 - [x] Add an optional read-only MT5 connector for historical ticks/bars and account/symbol metadata, with mock-based tests.
-- [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
+- [x] Add a sanitized read-only MT5 broker/account/symbol profile capture CLI with exact-symbol preservation and no account-login/client-name fields.\n- [ ] Add a CLI data export/import workflow that records broker, server, symbol settings, request interval, timeframe, and UTC assumptions.
 - [ ] Prefer MT5 Strategy Tester as the historical execution engine after the automation/telemetry proof of concept passes; retain the Python simulator only for unit tests, fast diagnostics, or unsupported scenarios.
 
 ## Phase 2 — Causal features and execution

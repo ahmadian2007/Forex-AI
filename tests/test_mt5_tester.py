@@ -358,6 +358,7 @@ def test_prepare_binds_run_to_sanitized_broker_profile(tmp_path):
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["broker_profile"]["account"]["server"] == "WMMarkets-Demo"
     assert len(manifest["broker_profile"]["sha256"]) == 64
+    assert manifest["artifacts"]["broker_profile.json"] == manifest["broker_profile"]["sha256"]
     assert (folder / "broker_profile.json").exists()
     inputs = (folder / "expert_inputs.set").read_text()
     assert "InpExpectedServer=WMMarkets-Demo" in inputs

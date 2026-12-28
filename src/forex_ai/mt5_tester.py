@@ -188,7 +188,10 @@ def prepare_tester_run(
                 "terminal": profile_data.get("terminal"),
             }
         ),
-        "artifacts": {},
+        "artifacts": (
+            {"broker_profile.json": hashlib.sha256(profile_bytes).hexdigest()}
+            if profile_bytes is not None else {}
+        ),
         "notes": [
             "No terminal run is implied by preparation.",
             "Set InpRunId in the EA inputs to exactly match this run_id.",
@@ -616,6 +619,13 @@ def finalize_tester_run(run_dir: str | Path) -> dict[str, Any]:
         if not (folder / summary).is_file():
             raise MT5TesterError(f"required artifact summary is missing: {summary}")
 
+    broker_profile = manifest.get("broker_profile")
+    if broker_profile is not None:
+        profile_file = folder / "broker_profile.json"
+        if not profile_file.is_file() or sha256_file(profile_file) != broker_profile.get("sha256"):
+            raise MT5TesterError("captured broker profile is missing or has changed")
+        if manifest["artifacts"].get("broker_profile.json") != broker_profile.get("sha256"):
+            raise MT5TesterError("broker profile artifact checksum is not recorded")
     transition_summary = json.loads((folder / "ingestion_summary.json").read_text(encoding="utf-8"))
     deal_summary = json.loads((folder / "deal_ingestion_summary.json").read_text(encoding="utf-8"))
     completion = json.loads((folder / "tester_completion.json").read_text(encoding="utf-8"))
