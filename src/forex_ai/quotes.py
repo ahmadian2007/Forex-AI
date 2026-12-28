@@ -36,3 +36,12 @@ def validate_quotes(
         raise ValueError("bid and ask must be positive")
     if (bid > ask).any():
         raise ValueError("crossed quote detected: bid exceeds ask")
+
+    if "available_at" in quotes.columns:
+        availability = pd.to_datetime(quotes["available_at"], errors="raise")
+        if availability.dt.tz is None:
+            raise ValueError("available_at must be timezone-aware")
+        if str(availability.dt.tz) != "UTC":
+            raise ValueError("available_at must be normalized to UTC")
+        if not availability.is_monotonic_increasing:
+            raise ValueError("available_at must be sorted in ascending order")
