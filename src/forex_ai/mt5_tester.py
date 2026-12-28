@@ -376,6 +376,20 @@ class _ReportTextParser(HTMLParser):
             self.text_parts.append(data.strip())
 
 
+
+def _decode_tester_report(data: bytes) -> str:
+    """Decode MT5 HTML reports with UTF-8 or Unicode BOM/endianness variants."""
+    candidates = ("utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "cp1252")
+    for encoding in candidates:
+        try:
+            decoded = data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        if "<html" in decoded[:8192].lower():
+            return decoded
+    raise MT5TesterError("tester report is not recognizable HTML in a supported text encoding")
+
+
 def verify_tester_completion(
     run_dir: str | Path, report_path: str | Path, completion_path: str | Path,
 ) -> dict[str, Any]:
@@ -429,9 +443,7 @@ def verify_tester_completion(
         raise MT5TesterError("EA completion marker has invalid tester_profit")
 
     report_bytes = report_file.read_bytes()
-    report_text = report_bytes.decode("utf-8", errors="replace")
-    if "<html" not in report_text[:4096].lower():
-        raise MT5TesterError("tester report is not recognizable HTML")
+    report_text = _decode_tester_report(report_bytes)
     parser = _ReportTextParser()
     try:
         parser.feed(report_text)

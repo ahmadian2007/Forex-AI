@@ -442,3 +442,25 @@ def test_run_terminal_refuses_launch_without_broker_profile_or_compiled_ea(tmp_p
     profiled = prepare_tester_run(cfg, tmp_path / "runs", broker_profile_path=broker)
     with pytest.raises(MT5TesterError, match="compiled EA not found"):
         run_terminal(terminal, profiled, profile)
+
+
+def test_tester_completion_accepts_utf16_html_report(tmp_path):
+    folder = prepare_tester_run(
+        MT5TesterConfig(run_id="utf16-001", symbol="EURUSD@", timeframe="M1",
+                       start_date="2024-01-01", end_date="2024-01-05"),
+        tmp_path / "runs",
+    )
+    _mark_terminal_exited(folder)
+    marker = tmp_path / "completion.json"
+    marker.write_text(json.dumps({
+        "schema_version": 1, "status": "tester_completed",
+        "run_id": "utf16-001", "symbol": "EURUSD@", "period_seconds": 60,
+        "steps": 2, "deals_logged": 0, "tester_deals": 0,
+        "first_tick_time": 1704067200, "last_tick_time": 1704067260,
+        "tester_profit": 0.0,
+    }))
+    report = tmp_path / "tester-utf16.htm"
+    report.write_bytes("<html><body>Strategy Tester Unicode report content</body></html>".encode("utf-16"))
+    result = verify_tester_completion(folder, report, marker)
+    assert result["status"] == "tester_completed"
+    assert (folder / "tester_report.htm").read_bytes() == report.read_bytes()

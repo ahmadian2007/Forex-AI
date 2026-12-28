@@ -76,6 +76,12 @@ def export_mt5_quote_history(
     if missing:
         raise ValueError(f"MT5 ticks are missing required quote fields: {sorted(missing)}")
 
+    raw_path = destination / "raw_ticks.parquet"
+    if raw_path.exists():
+        raise FileExistsError("raw tick artifact already exists")
+    ticks.to_parquet(raw_path, index=False)
+    raw_sha = _sha256(raw_path)
+
     bid = pd.to_numeric(ticks["bid"], errors="coerce").to_numpy(dtype=np.float64)
     ask = pd.to_numeric(ticks["ask"], errors="coerce").to_numpy(dtype=np.float64)
     numeric_valid = np.isfinite(bid) & np.isfinite(ask) & (bid > 0) & (ask > 0)
@@ -84,18 +90,30 @@ def export_mt5_quote_history(
     dropped_nonquote = int((~numeric_valid).sum())
     dropped_crossed = int(crossed.sum())
     if not valid.any():
-        raise ValueError("MT5 tick response contains no valid non-crossed bid/ask quote rows")
+        manifest_path = destination / "mt5_export_manifest.json"
+        failed_manifest = {
+            "schema_version": 1,
+            "status": "no_valid_quotes",
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "symbol": symbol,
+            "broker_server": account.get("server"),
+            "query_start_utc": start_utc.isoformat(),
+            "query_end_utc": end_utc.isoformat(),
+            "raw_tick_file": raw_path.name,
+            "raw_tick_sha256": raw_sha,
+            "raw_tick_count": int(len(ticks)),
+            "valid_quote_count": 0,
+            "dropped_nonquote_or_invalid_rows": dropped_nonquote,
+            "dropped_crossed_quote_rows": dropped_crossed,
+            "license_notes": license_notes,
+        }
+        manifest_path.write_text(json.dumps(failed_manifest, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+        return manifest_path
 
     # Keep source order and duplicate event timestamps; do not sort, fill or deduplicate.
     valid_ticks = ticks.loc[valid].copy()
     quotes = client.quotes_from_ticks(valid_ticks)
     validate_quotes(quotes)
-
-    raw_path = destination / "raw_ticks.parquet"
-    if raw_path.exists():
-        raise FileExistsError("raw tick artifact already exists")
-    ticks.to_parquet(raw_path, index=False)
-    raw_sha = _sha256(raw_path)
 
     quote_path = destination / "quotes.parquet"
     source_reference = (
@@ -132,6 +150,7 @@ def export_mt5_quote_history(
     quote_manifest = json.loads(quote_manifest_path.read_text(encoding="utf-8"))
     export_manifest = {
         "schema_version": 1,
+        "status": "completed",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "symbol": symbol,
         "broker_server": account.get("server"),

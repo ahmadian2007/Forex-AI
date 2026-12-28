@@ -97,3 +97,20 @@ def test_parse_utc_datetime_requires_explicit_timezone():
     assert parse_utc_datetime("2024-01-01T03:30:00+03:30", "start") == datetime(2024, 1, 1, tzinfo=timezone.utc)
     with pytest.raises(ValueError, match="timezone"):
         parse_utc_datetime("2024-01-01T00:00:00", "start")
+
+
+def test_export_retains_raw_ticks_when_no_valid_bid_ask_quotes_exist(tmp_path):
+    ticks = make_ticks()
+    ticks["bid"] = 0.0
+    ticks["ask"] = 0.0
+    manifest_path = export_mt5_quote_history(
+        FakeReadOnlyMT5(ticks), symbol="EURUSD@",
+        start=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        end=datetime(2024, 1, 2, tzinfo=timezone.utc),
+        output_dir=tmp_path / "no-quotes",
+        license_notes="Demo export; broker data-use terms reviewed.",
+    )
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["status"] == "no_valid_quotes"
+    assert (tmp_path / "no-quotes" / "raw_ticks.parquet").is_file()
+    assert not (tmp_path / "no-quotes" / "quotes.parquet").exists()

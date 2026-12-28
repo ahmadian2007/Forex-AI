@@ -79,3 +79,6 @@ of rows dropped because they were not valid two-sided quotes or were crossed.
 Source order and duplicate event timestamps are preserved; no availability
 timestamp is fabricated. The CLI is read-only and refuses non-demo accounts,
 wrong servers, or output-directory overwrites.
+
+
+If MT5 returns ticks but none contain a valid two-sided non-crossed quote, the exporter still preserves the raw tick Parquet file and writes a `no_valid_quotes` export manifest. No canonical quotes dataset is created in that case.
