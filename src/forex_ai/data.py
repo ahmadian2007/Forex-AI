@@ -164,9 +164,10 @@ def write_chronological_splits(
 ) -> dict[str, tuple[Path, Path]]:
     """Create train/validation/test Parquet partitions and linked manifests.
 
-    The source file must already have a verified manifest. The split preserves
-    row order and removes purge rows between partitions. The final test partition
-    remains chronologically last and should be treated as locked.
+    The source file must already have a verified manifest. Splitting uses
+    available_at when present, otherwise timestamp. Equal split-time events stay
+    together. Row order is preserved and purge groups are removed between
+    partitions. The final test partition remains last and should be treated as locked.
     """
     from .temporal import chronological_split
 
