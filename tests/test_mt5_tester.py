@@ -154,7 +154,10 @@ def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatc
     assert (profile / "poc-001.set").read_text() == (folder / "expert_inputs.set").read_text()
     events = [json.loads(line)["event"] for line in (folder / "events.jsonl").read_text().splitlines()]
     assert events[-3:] == ["tester_inputs_installed", "terminal_launched", "terminal_exited"]
-    assert json.loads((folder / "manifest.json").read_text())["status"] == "terminal_exited"
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["status"] == "terminal_exited"
+    assert manifest["compiled_ea"]["terminal_build"] == 5500
+    assert len(manifest["compiled_ea"]["sha256"]) == 64
 
 
 def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
