@@ -105,3 +105,29 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     replay_file = run_dir / "dqn_final_replay_buffer.pkl"
     assert metadata["model_sha256"] == hashlib.sha256(model_file.read_bytes()).hexdigest()
     assert metadata["replay_buffer_sha256"] == hashlib.sha256(replay_file.read_bytes()).hexdigest()
+
+
+def test_resume_requires_both_checkpoint_and_replay_buffer(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10)
+    with pytest.raises(ValueError, match="both a model checkpoint"):
+        train_dqn(
+            env, tmp_path / "resume",
+            config=DQNConfig(total_timesteps=8),
+            resume_checkpoint=tmp_path / "missing.zip",
+        )
+
+
+def test_resume_refuses_to_overwrite_existing_run_directory(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10)
+    first_dir = tmp_path / "first"
+    config = DQNConfig(
+        total_timesteps=16, buffer_size=128, learning_starts=4,
+        batch_size=4, checkpoint_frequency=8, seed=3, device="cpu",
+    )
+    model = train_dqn(env, first_dir, config=config)
+    replay = first_dir / "dqn_final_replay_buffer.pkl"
+    with pytest.raises(FileExistsError, match="must be empty"):
+        train_dqn(
+            env, first_dir, config=config,
+            resume_checkpoint=model, resume_replay_buffer=replay,
+        )
