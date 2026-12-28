@@ -23,6 +23,10 @@ def main() -> None:
     parser.add_argument("--tester-profile-dir", help="terminal MQL5/Profiles/Tester folder; required with --launch")
     parser.add_argument("--timeout-seconds", type=float, default=3600)
     args = parser.parse_args()
+    if args.launch and (not args.terminal or not args.tester_profile_dir):
+        parser.error("--launch requires --terminal and --tester-profile-dir")
+    if not args.launch and (args.terminal or args.tester_profile_dir):
+        parser.error("--terminal and --tester-profile-dir require --launch")
     config = MT5TesterConfig(
         run_id=args.run_id, symbol=args.symbol, timeframe=args.timeframe,
         start_date=args.start, end_date=args.end, deposit=args.deposit,
@@ -31,8 +35,6 @@ def main() -> None:
     folder = prepare_tester_run(config, args.output)
     print(f"Prepared MT5 tester run: {folder}")
     if args.launch:
-        if not args.terminal or not args.tester_profile_dir:
-            parser.error("--launch requires --terminal and --tester-profile-dir")
         return_code = run_terminal(args.terminal, folder, args.tester_profile_dir,
                                    timeout_seconds=args.timeout_seconds)
         print(f"MT5 terminal exited with code {return_code}")

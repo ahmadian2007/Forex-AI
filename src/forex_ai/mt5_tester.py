@@ -217,7 +217,16 @@ def run_terminal(
     _append_event(folder / "events.jsonl", "tester_inputs_installed",
                   installed_path=str(installed_set), sha256=sha256_file(installed_set))
 
-    process = subprocess.Popen([str(terminal), f"/config:{ini}"], cwd=str(terminal.parent))
+    try:
+        process = subprocess.Popen([str(terminal), f"/config:{ini}"], cwd=str(terminal.parent))
+    except OSError as exc:
+        manifest["status"] = "terminal_launch_failed"
+        _json_write(folder / "manifest.json", manifest)
+        _append_event(folder / "events.jsonl", "terminal_launch_failed",
+                      error_type=type(exc).__name__, error=str(exc))
+        raise MT5TesterError("failed to launch MT5 terminal") from exc
+    manifest["status"] = "terminal_running"
+    _json_write(folder / "manifest.json", manifest)
     _append_event(folder / "events.jsonl", "terminal_launched",
                   pid=process.pid, terminal=str(terminal), timeout_seconds=timeout_seconds)
     try:
@@ -229,9 +238,13 @@ def run_terminal(
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+        manifest["status"] = "terminal_timed_out"
+        _json_write(folder / "manifest.json", manifest)
         _append_event(folder / "events.jsonl", "terminal_timed_out",
                       pid=process.pid, timeout_seconds=timeout_seconds)
         raise MT5TesterError("MT5 terminal did not exit before the configured timeout") from exc
+    manifest["status"] = "terminal_exited" if return_code == 0 else "terminal_failed"
+    _json_write(folder / "manifest.json", manifest)
     _append_event(folder / "events.jsonl", "terminal_exited",
                   pid=process.pid, return_code=return_code)
     if return_code != 0:
