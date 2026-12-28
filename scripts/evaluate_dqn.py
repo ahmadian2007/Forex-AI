@@ -12,7 +12,12 @@ import yaml
 from stable_baselines3 import DQN
 
 from forex_ai.data import load_quotes, verify_dataset_manifest
-from forex_ai.evaluation import evaluate_policy
+from forex_ai.evaluation import (
+    BuyAndHoldPolicy,
+    NoTradePolicy,
+    RandomPolicy,
+    evaluate_policy,
+)
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
 
 
@@ -84,6 +89,32 @@ def main() -> None:
     model = DQN.load(args.model, env=env, device=str(config_data["agent"].get("device", "auto")))
     metrics = evaluate_policy(env, DeterministicDQNPolicy(model))
 
+    def make_baseline_env() -> GymnasiumQuoteTradingEnv:
+        return GymnasiumQuoteTradingEnv(
+            quotes,
+            initial_balance=float(env_cfg["initial_balance"]),
+            units=float(env_cfg["units"]),
+            lookback=int(env_cfg["lookback"]),
+            commission_quote_per_unit_per_side=float(
+                env_cfg.get("commission_quote_per_unit_per_side", 0.0)
+            ),
+            slippage_price=float(env_cfg.get("slippage_price", 0.0)),
+            random_start=False,
+            episode_length=None,
+        )
+
+    baseline_metrics = {
+        "no_trade": evaluate_policy(make_baseline_env(), NoTradePolicy()),
+        "buy_and_hold": evaluate_policy(make_baseline_env(), BuyAndHoldPolicy()),
+        "random_seed_42": evaluate_policy(make_baseline_env(), RandomPolicy(seed=42)),
+    }
+
+    def compact_metrics(values: dict) -> dict:
+        return {
+            key: value for key, value in values.items()
+            if key not in {"equity_curve", "closed_trade_pnls"}
+        }
+
     output = Path(args.output)
     if output.exists():
         raise FileExistsError("refusing to overwrite evaluation results")
@@ -97,7 +128,20 @@ def main() -> None:
         "evaluation_dataset_sha256": manifest["sha256"],
         "evaluation_manifest": str(args.manifest),
         "training_dataset_sha256": training_manifest["data_sha256"],
-        "metrics": metrics,
+        "metrics": compact_metrics(metrics),
+        "baselines": {
+            name: compact_metrics(values)
+            for name, values in baseline_metrics.items()
+        },
+        "evaluation_cost_assumptions": {
+            "initial_balance_quote_currency": float(env_cfg["initial_balance"]),
+            "units": float(env_cfg["units"]),
+            "commission_quote_per_unit_per_side": float(
+                env_cfg.get("commission_quote_per_unit_per_side", 0.0)
+            ),
+            "slippage_price": float(env_cfg.get("slippage_price", 0.0)),
+            "execution": "next available quote; bid/ask sides",
+        },
     }
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({"results": str(output), "metrics": metrics}, indent=2))
