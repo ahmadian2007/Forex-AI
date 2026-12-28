@@ -215,7 +215,7 @@ def run_terminal(
         raise MT5TesterError(f"refusing to overwrite existing tester input file: {installed_set}")
     shutil.copy2(source_set, installed_set)
     _append_event(folder / "events.jsonl", "tester_inputs_installed",
-                  path=str(installed_set), sha256=sha256_file(installed_set))
+                  installed_path=str(installed_set), sha256=sha256_file(installed_set))
 
     process = subprocess.Popen([str(terminal), f"/config:{ini}"], cwd=str(terminal.parent))
     _append_event(folder / "events.jsonl", "terminal_launched",
