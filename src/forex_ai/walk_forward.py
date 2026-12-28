@@ -174,3 +174,117 @@ def write_walk_forward_report(
     }
     target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return target
+
+
+def run_walk_forward_trials(
+    frame: pd.DataFrame,
+    *,
+    model_name: str,
+    seeds: Iterable[int],
+    output_dir: str | Path,
+    dataset_sha256: str,
+    fold_options: Mapping[str, Any],
+    run_trial: Any,
+) -> Path:
+    """Run fresh model trials for every predeclared fold/seed and seal artifacts.
+
+    run_trial(fold, seed, run_dir) must train a new model using only fold.train
+    and return (artifact_path, validation_metrics) after evaluating that frozen
+    model only on fold.validation. The callback owns algorithm-specific
+    environment construction and training/evaluation. This layer enforces
+    fresh directories, artifact containment, hashes and complete coverage.
+    """
+    if not isinstance(model_name, str) or not model_name.strip():
+        raise ValueError("model_name must be non-empty")
+    seed_values = list(seeds)
+    if not seed_values or any(not isinstance(seed, int) or isinstance(seed, bool) for seed in seed_values):
+        raise ValueError("seeds must be a non-empty sequence of integers")
+    if len(set(seed_values)) != len(seed_values):
+        raise ValueError("seeds must be unique and predeclared")
+    if len(dataset_sha256) != 64 or any(
+        char not in "0123456789abcdefABCDEF" for char in dataset_sha256
+    ):
+        raise ValueError("dataset_sha256 must be a 64-character hexadecimal digest")
+    if not callable(run_trial):
+        raise ValueError("run_trial must be callable")
+
+    folds = build_walk_forward_folds(frame, **dict(fold_options))
+    root = Path(output_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    if any(root.iterdir()):
+        raise FileExistsError("walk-forward output_dir must be empty")
+    trials: list[dict[str, Any]] = []
+    per_fold: list[dict[str, Any]] = []
+
+    for fold in folds:
+        seed_metrics: list[dict[str, Any]] = []
+        for seed in seed_values:
+            trial_dir = root / f"fold-{fold.fold:03d}" / f"seed-{seed}"
+            trial_dir.mkdir(parents=True, exist_ok=False)
+            artifact_path, metrics = run_trial(fold, seed, trial_dir)
+            artifact = Path(artifact_path).resolve()
+            resolved_trial = trial_dir.resolve()
+            if not artifact.is_file() or not artifact.is_relative_to(resolved_trial):
+                raise ValueError("trial artifact must exist inside its immutable fold/seed directory")
+            if not isinstance(metrics, Mapping) or not metrics:
+                raise ValueError("trial callback must return a non-empty validation metrics mapping")
+            safe_metrics: dict[str, Any] = {}
+            for key, value in metrics.items():
+                if not isinstance(key, str) or not key:
+                    raise ValueError("metric names must be non-empty strings")
+                if value is None:
+                    safe_metrics[key] = None
+                elif isinstance(value, (int, float, np.number)) and not isinstance(value, bool):
+                    numeric = float(value)
+                    if not math.isfinite(numeric):
+                        raise ValueError(f"validation metric {key} must be finite or None")
+                    safe_metrics[key] = numeric
+                else:
+                    raise ValueError(f"validation metric {key} must be numeric or None")
+            artifact_digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            manifest = {
+                "schema_version": 1, "model": model_name, "fold": fold.fold,
+                "seed": seed, "dataset_sha256": dataset_sha256,
+                "train_start_utc": fold.train_start_utc, "train_end_utc": fold.train_end_utc,
+                "validation_start_utc": fold.validation_start_utc,
+                "validation_end_utc": fold.validation_end_utc,
+                "purged_timestamp_groups": fold.purged_timestamp_groups,
+                "train_rows": len(fold.train), "validation_rows": len(fold.validation),
+                "artifact_file": artifact.relative_to(resolved_trial).as_posix(),
+                "artifact_sha256": artifact_digest, "validation_metrics": safe_metrics,
+                "locked_test_used": False,
+            }
+            manifest_path = trial_dir / "artifact_manifest.json"
+            if manifest_path.exists():
+                raise FileExistsError("artifact manifest already exists")
+            manifest_path.write_text(
+                json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+            )
+            trials.append({**manifest, "trial_directory": trial_dir.relative_to(root).as_posix()})
+            seed_metrics.append(safe_metrics)
+
+        per_fold.append({
+            "fold": fold.fold, "train_start_utc": fold.train_start_utc,
+            "train_end_utc": fold.train_end_utc,
+            "validation_start_utc": fold.validation_start_utc,
+            "validation_end_utc": fold.validation_end_utc,
+            "seed_aggregate": aggregate_fold_metrics(seed_metrics),
+        })
+
+    report_path = root / "walk_forward_experiment.json"
+    if report_path.exists():
+        raise FileExistsError("walk-forward report already exists")
+    report = {
+        "schema_version": 1, "model": model_name, "dataset_sha256": dataset_sha256,
+        "seeds": seed_values, "fold_options": dict(fold_options),
+        "fold_count": len(folds), "trial_count": len(trials), "folds": per_fold,
+        "trials": trials,
+        "aggregate_across_fold_seed_means": aggregate_fold_metrics(
+            [item["seed_aggregate"]["metrics"] for item in per_fold]
+        ),
+        "selection_partition": "walk_forward_validation", "locked_test_used": False,
+    }
+    report_path.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    return report_path

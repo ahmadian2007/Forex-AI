@@ -7,6 +7,7 @@ from forex_ai.walk_forward import (
     aggregate_fold_metrics,
     build_walk_forward_folds,
     write_walk_forward_report,
+    run_walk_forward_trials,
 )
 
 
@@ -93,4 +94,60 @@ def test_report_requires_one_result_per_fold_and_valid_dataset_hash(tmp_path):
             tmp_path / "bad-hash.json", experiment_id="exp", dataset_sha256="z" * 64,
             fold_definitions=[{"fold": 0}],
             model_results={"DQN": [{"return": 0.1}]},
+        )
+
+
+def test_walk_forward_trial_orchestration_runs_fresh_seeded_trials_and_hashes_artifacts(tmp_path):
+    frame = make_frame(24)
+    calls = []
+
+    def callback(fold, seed, run_dir):
+        calls.append((fold.fold, seed, len(fold.train), len(fold.validation)))
+        artifact = run_dir / "model.bin"
+        artifact.write_bytes(f"fold={fold.fold};seed={seed}".encode())
+        return artifact, {"return": 0.01 * (fold.fold + 1), "max_drawdown": 0.02}
+
+    report_path = run_walk_forward_trials(
+        frame, model_name="DQN", seeds=[7, 11],
+        output_dir=tmp_path / "experiment", dataset_sha256="c" * 64,
+        fold_options={
+            "initial_train_size": 10, "validation_size": 4,
+            "step_size": 4, "purge_bars": 1, "expanding": True,
+        },
+        run_trial=callback,
+    )
+    report = json.loads(report_path.read_text())
+    assert len(calls) == report["fold_count"] * 2
+    assert report["trial_count"] == len(calls)
+    assert report["locked_test_used"] is False
+    assert report["seeds"] == [7, 11]
+    for trial in report["trials"]:
+        manifest_path = tmp_path / "experiment" / trial["trial_directory"] / "artifact_manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        assert manifest["artifact_sha256"] == trial["artifact_sha256"]
+        assert manifest["locked_test_used"] is False
+        assert manifest["train_end_utc"] < manifest["validation_start_utc"]
+
+
+def test_walk_forward_trial_orchestration_rejects_artifacts_outside_trial_and_duplicate_seeds(tmp_path):
+    frame = make_frame(24)
+    outside = tmp_path / "outside.bin"
+    outside.write_bytes(b"not inside run")
+
+    def callback(fold, seed, run_dir):
+        return outside, {"return": 0.1}
+
+    options = {
+        "initial_train_size": 10, "validation_size": 4,
+        "step_size": 4, "purge_bars": 1,
+    }
+    with pytest.raises(ValueError, match="unique"):
+        run_walk_forward_trials(
+            frame, model_name="PPO", seeds=[1, 1], output_dir=tmp_path / "duplicate",
+            dataset_sha256="d" * 64, fold_options=options, run_trial=callback,
+        )
+    with pytest.raises(ValueError, match="inside"):
+        run_walk_forward_trials(
+            frame, model_name="PPO", seeds=[1], output_dir=tmp_path / "outside-run",
+            dataset_sha256="d" * 64, fold_options=options, run_trial=callback,
         )

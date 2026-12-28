@@ -31,3 +31,8 @@ folds; it does not pool equity curves or imply statistical independence.
 the development dataset checksum and explicitly records that locked test was
 not used. This module plans and reports folds; model training orchestration
 and cross-seed statistical analysis remain caller responsibilities.
+
+
+## Automated fold/seed execution
+
+The run_walk_forward_trials function supplies common orchestration for algorithm-specific callbacks. Predeclare a unique seed list and fold design; the callback receives only the current fold's training and validation frames plus a fresh fold/seed directory. It must train a fresh model on the training frame and return the frozen model artifact plus validation metrics. The orchestrator hashes the artifact, writes an immutable per-trial manifest with exact time boundaries and dataset checksum, enforces one result per fold/seed, and produces an aggregate report. It refuses to overwrite an existing experiment directory and records that the locked test was not used. This interface deliberately does not choose an algorithm-specific training configuration or permit final-test data in the callback.
