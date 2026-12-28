@@ -182,13 +182,13 @@ def export_sb3_policy_onnx(
             writer.writerow([action] + [format(float(value), ".9g") for value in vector])
     mt5_set_path = destination / "mt5_parity_inputs.set"
     mt5_set_path.write_text(
-        f"InpRunId=onnx-parity\\n"
-        f"InpModelFile=ForexAI\\\\policy.onnx\\n"
-        f"InpVectorsFile=ForexAI\\\\parity_vectors.csv\\n"
-        f"InpExpectedModelSha256={_sha256(onnx_path)}\\n"
-        f"InpExpectedVectorsSha256={_sha256(csv_vectors_path)}\\n"
-        f"InpExpectedVectorCount={len(vectors)}\\n"
-        f"InpObservationDim={vectors.shape[1]}\\n",
+        f"InpRunId=onnx-parity\n"
+        f"InpModelFile=ForexAI\\policy.onnx\n"
+        f"InpVectorsFile=ForexAI\\parity_vectors.csv\n"
+        f"InpExpectedModelSha256={_sha256(onnx_path)}\n"
+        f"InpExpectedVectorsSha256={_sha256(csv_vectors_path)}\n"
+        f"InpExpectedVectorCount={len(vectors)}\n"
+        f"InpObservationDim={vectors.shape[1]}\n",
         encoding="utf-8",
     )
     graph_ops = sorted({node.op_type for node in onnx_model.graph.node})
