@@ -157,8 +157,18 @@ def write_chronological_splits(
     validate_quotes(frame)
     source_manifest = verify_dataset_manifest(source_data_path, source_manifest_path)
     parent_sha = source_manifest["sha256"]
+    verified_frame = load_quotes(source_data_path)
+    try:
+        pd.testing.assert_frame_equal(
+            frame.reset_index(drop=True),
+            verified_frame.reset_index(drop=True),
+            check_dtype=False,
+            check_exact=True,
+        )
+    except AssertionError as exc:
+        raise ValueError("provided frame does not match the verified source dataset") from exc
 
-    indexed = frame.copy()
+    indexed = verified_frame.copy()
     indexed.index = pd.DatetimeIndex(pd.to_datetime(indexed["timestamp"], errors="raise"))
     partitions = chronological_split(
         indexed,
