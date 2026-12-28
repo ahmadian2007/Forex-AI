@@ -17,7 +17,7 @@ The `foundation` branch contains:
 - local Dukascopy-node and HistData tick CSV importers;
 - UTC bid/ask quote validation, Parquet storage, diagnostics and SHA-256 provenance manifests;
 - chronological train/validation/locked-test partitions that keep duplicate timestamps together;
-- causal trailing quote features and future-mutation tests;
+- causal trailing quote features and future-mutation tests, plus observable realized balance and episode-horizon state;
 - next-available-quote market fills with bid/ask, commission and adverse slippage;
 - a fixed-size single-position quote simulator and Gymnasium adapter;
 - no-trade, buy-and-hold and seeded-random baselines;
