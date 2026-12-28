@@ -118,3 +118,18 @@ def test_chronological_partitions_require_verified_source(tmp_path):
             sample_quotes(), tmp_path / "splits", source_data_path=source,
             source_manifest_path=source_manifest,
         )
+
+
+def test_chronological_partitions_reject_frame_not_matching_source(tmp_path):
+    source = tmp_path / "source.parquet"
+    source_manifest = write_parquet_dataset(
+        sample_quotes(), source, provider="fixture", instrument="EURUSD",
+        source_reference="synthetic", license_notes="Synthetic test data",
+    )
+    altered = sample_quotes()
+    altered.loc[0, "bid"] = 1.099
+    with pytest.raises(ValueError, match="does not match"):
+        write_chronological_splits(
+            altered, tmp_path / "splits", source_data_path=source,
+            source_manifest_path=source_manifest,
+        )
