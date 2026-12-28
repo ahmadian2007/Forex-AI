@@ -10,8 +10,6 @@ import math
 from typing import Iterable
 
 import numpy as np
-import pandas as pd
-
 
 @dataclass(frozen=True)
 class PerformanceMetrics:
