@@ -94,6 +94,10 @@ def train_dqn(
     metadata_path = destination / "run_metadata.json"
 
     resuming = resume_checkpoint is not None
+    if resuming != (resume_replay_buffer is not None):
+        raise ValueError("resume requires both a model checkpoint and its matching replay buffer")
+    if any(destination.iterdir()):
+        raise FileExistsError("output_dir must be empty; use a fresh directory for every run or resume")
     if resuming:
         if resume_replay_buffer is None:
             raise ValueError("resume requires the matching replay buffer")
@@ -104,8 +108,6 @@ def train_dqn(
         model = DQN.load(str(checkpoint), env=env, device=config.device)
         model.load_replay_buffer(str(replay))
     else:
-        if any(destination.iterdir()):
-            raise FileExistsError("output_dir is not empty; choose a new directory or resume")
         model = DQN(
             "MlpPolicy",
             env,
