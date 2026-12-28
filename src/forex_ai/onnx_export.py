@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -173,6 +174,12 @@ def export_sb3_policy_onnx(
 
     vectors_path = destination / "parity_vectors.npz"
     np.savez_compressed(vectors_path, observations=vectors, expected_actions=np.asarray(expected_actions, dtype=np.int64))
+    csv_vectors_path = destination / "parity_vectors.csv"
+    with csv_vectors_path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["expected_action"] + [f"observation_{index}" for index in range(vectors.shape[1])])
+        for vector, action in zip(vectors, expected_actions):
+            writer.writerow([action] + [format(float(value), ".9g") for value in vector])
     graph_ops = sorted({node.op_type for node in onnx_model.graph.node})
     manifest = {
         "schema_version": 1, "algorithm": algorithm,
@@ -192,6 +199,7 @@ def export_sb3_policy_onnx(
         "observation_feature_order": list(OBSERVATION_FEATURE_ORDER),
         "action_mapping": {str(key): value for key, value in ACTION_MAPPING.items()},
         "parity_vectors_file": vectors_path.name, "parity_vectors_sha256": _sha256(vectors_path),
+        "mql5_parity_vectors_csv": csv_vectors_path.name, "mql5_parity_vectors_csv_sha256": _sha256(csv_vectors_path),
         "python_onnx_parity": {"status": "passed", "vector_count": int(len(vectors)), "mismatch_count": 0, "validation_rollout_seed": 0},
         "mql5_parity": {"status": "not_run", "required_before_tester_inference": True},
         "locked_test_used": False,
