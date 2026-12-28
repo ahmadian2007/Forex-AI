@@ -34,3 +34,8 @@ def test_out_of_order_quotes_are_rejected():
     quotes = valid_quotes().iloc[::-1].reset_index(drop=True)
     with pytest.raises(ValueError, match="sorted"):
         validate_quotes(quotes)
+
+
+def test_empty_quote_frame_is_rejected():
+    with pytest.raises(ValueError, match="must not be empty"):
+        validate_quotes(pd.DataFrame(columns=["timestamp", "bid", "ask"]))
