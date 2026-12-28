@@ -19,7 +19,7 @@ def test_observation_shape_and_reset_are_deterministic():
     env = QuoteTradingSimulator(tape(), lookback=10)
     first, info = env.reset()
     again, info_again = env.reset()
-    assert first.shape == (22,)
+    assert first.shape == (24,)
     np.testing.assert_array_equal(first, again)
     assert info["timestamp"] == info_again["timestamp"]
 
@@ -155,3 +155,24 @@ def test_episode_end_forces_liquidation_with_close_costs():
     assert info["events"][-1]["forced"] is True
     assert info["events"][-1]["reason"] == "episode_end"
     assert info["exposure_during_transition"] is True
+
+
+def test_observation_exposes_realized_balance_and_episode_horizon():
+    env = QuoteTradingSimulator(
+        tape(), lookback=5, units=1000,
+        commission_quote_per_unit_per_side=0.00001,
+        episode_length=10,
+    )
+    initial, _ = env.reset()
+    assert initial[-1] == pytest.approx(1.0)
+    env.step(1)
+    after_close, _, _, _, info = env.step(3)
+    assert info["position"] is None
+    assert after_close[-2] < 1.0
+    assert after_close[-1] == pytest.approx(0.8)
+
+
+def test_full_partition_observation_marks_horizon_as_unspecified():
+    env = QuoteTradingSimulator(tape(), lookback=5)
+    observation, _ = env.reset()
+    assert observation[-1] == pytest.approx(1.0)
