@@ -34,6 +34,8 @@ def load_quotes(path: str | Path) -> pd.DataFrame:
     if "timestamp" in frame.columns:
         # Do not silently interpret naive timestamps as UTC.
         frame["timestamp"] = pd.to_datetime(frame["timestamp"], errors="raise")
+    if "available_at" in frame.columns:
+        frame["available_at"] = pd.to_datetime(frame["available_at"], errors="raise")
     validate_quotes(frame)
     return frame
 
@@ -44,7 +46,7 @@ def quote_diagnostics(frame: pd.DataFrame) -> dict[str, Any]:
     timestamps = pd.to_datetime(frame["timestamp"], errors="raise")
     spreads = frame["ask"].astype(float) - frame["bid"].astype(float)
     deltas = timestamps.diff().dropna().dt.total_seconds()
-    return {
+    report = {
         "row_count": int(len(frame)),
         "start_utc": timestamps.iloc[0].isoformat() if len(frame) else None,
         "end_utc": timestamps.iloc[-1].isoformat() if len(frame) else None,
@@ -54,6 +56,14 @@ def quote_diagnostics(frame: pd.DataFrame) -> dict[str, Any]:
         "spread_median": float(spreads.median()) if len(spreads) else None,
         "spread_max": float(spreads.max()) if len(spreads) else None,
     }
+    if "available_at" in frame.columns:
+        availability = pd.to_datetime(frame["available_at"], errors="raise")
+        report.update({
+            "available_at_start_utc": availability.iloc[0].isoformat() if len(availability) else None,
+            "available_at_end_utc": availability.iloc[-1].isoformat() if len(availability) else None,
+            "duplicate_availability_rows": int(availability.duplicated(keep="first").sum()),
+        })
+    return report
 
 
 def _sha256(path: Path) -> str:
@@ -94,6 +104,10 @@ def write_parquet_dataset(
     target.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(target, index=False)
     timestamps = pd.to_datetime(frame["timestamp"], errors="raise")
+    availability = (
+        pd.to_datetime(frame["available_at"], errors="raise")
+        if "available_at" in frame.columns else None
+    )
     manifest = {
         "manifest_version": 1,
         "provider": provider,
@@ -108,6 +122,8 @@ def write_parquet_dataset(
         "timestamp_timezone": "UTC",
         "start_utc": timestamps.iloc[0].isoformat() if len(frame) else None,
         "end_utc": timestamps.iloc[-1].isoformat() if len(frame) else None,
+        "availability_start_utc": availability.iloc[0].isoformat() if availability is not None and len(frame) else None,
+        "availability_end_utc": availability.iloc[-1].isoformat() if availability is not None and len(frame) else None,
         "diagnostics": quote_diagnostics(frame),
         "extra_metadata": extra_metadata or {},
     }
@@ -169,7 +185,8 @@ def write_chronological_splits(
         raise ValueError("provided frame does not match the verified source dataset") from exc
 
     indexed = verified_frame.copy()
-    indexed.index = pd.DatetimeIndex(pd.to_datetime(indexed["timestamp"], errors="raise"))
+    split_time_column = "available_at" if "available_at" in indexed.columns else "timestamp"
+    indexed.index = pd.DatetimeIndex(pd.to_datetime(indexed[split_time_column], errors="raise"))
     partitions = chronological_split(
         indexed,
         train_fraction=train_fraction,
