@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
 import json
+import math
 from pathlib import Path
 import platform
 from typing import Any
@@ -63,8 +64,24 @@ def train_dqn(
         raise ValueError("timesteps and checkpoint_frequency must be positive")
     if config.batch_size <= 0 or config.buffer_size < config.batch_size:
         raise ValueError("buffer_size must be >= positive batch_size")
-    if config.learning_starts < 0:
-        raise ValueError("learning_starts cannot be negative")
+    if config.learning_starts < 0 or config.train_freq <= 0 or config.gradient_steps <= 0:
+        raise ValueError("learning_starts must be non-negative and training frequencies positive")
+    if not math.isfinite(config.learning_rate) or config.learning_rate <= 0:
+        raise ValueError("learning_rate must be finite and positive")
+    if not 0 <= config.gamma <= 1:
+        raise ValueError("gamma must be between 0 and 1")
+    if not 0 <= config.exploration_fraction <= 1 or not 0 <= config.exploration_final_eps <= 1:
+        raise ValueError("exploration parameters must be between 0 and 1")
+
+    manifest_info = None
+    if dataset_manifest_path is not None:
+        manifest_file = Path(dataset_manifest_path)
+        manifest_bytes = manifest_file.read_bytes()
+        json.loads(manifest_bytes)
+        manifest_info = {
+            "path": str(manifest_file),
+            "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        }
 
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
@@ -120,15 +137,6 @@ def train_dqn(
     model.save(str(model_path))
     model.save_replay_buffer(str(replay_path))
     finished = datetime.now(timezone.utc)
-
-    manifest_info = None
-    if dataset_manifest_path is not None:
-        manifest_file = Path(dataset_manifest_path)
-        manifest_bytes = manifest_file.read_bytes()
-        manifest_info = {
-            "path": str(manifest_file),
-            "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
-        }
 
     metadata = {
         "algorithm": "DQN",
