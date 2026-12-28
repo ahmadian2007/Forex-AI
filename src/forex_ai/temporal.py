@@ -35,10 +35,10 @@ def chronological_split(
     test_fraction: float = 0.15,
     purge_bars: int = 0,
 ) -> TimeSplit:
-    """Split ordered observations without shuffling and leave purge gaps at boundaries.
+    """Split chronologically without dividing rows sharing the same timestamp.
 
-    Purged observations are excluded from all returned partitions. The caller must
-    choose purge_bars based on the maximum label/position overlap in the experiment.
+    Fractions and purge_bars are measured in unique timestamps, not raw rows.
+    Purged timestamp groups are excluded from all returned partitions.
     """
     require_utc_monotonic_index(frame)
     fractions = (train_fraction, validation_fraction, test_fraction)
@@ -49,21 +49,29 @@ def chronological_split(
     if not isinstance(purge_bars, int) or purge_bars < 0:
         raise ValueError("purge_bars must be a non-negative integer")
 
-    n = len(frame)
-    train_end = int(n * train_fraction)
-    validation_size = int(n * validation_fraction)
+    unique_times = frame.index.drop_duplicates()
+    n_unique = len(unique_times)
+    train_end = int(n_unique * train_fraction)
+    validation_size = int(n_unique * validation_fraction)
     validation_start = train_end + purge_bars
     validation_end = train_end + validation_size
     test_start = validation_end + purge_bars
 
-    if train_end == 0 or validation_end <= validation_start or test_start >= n:
-        raise ValueError("not enough observations for requested fractions and purge gap")
+    if train_end == 0 or validation_end <= validation_start or test_start >= n_unique:
+        raise ValueError("not enough unique timestamps for requested fractions and purge gap")
 
-    return TimeSplit(
-        train=frame.iloc[:train_end].copy(),
-        validation=frame.iloc[validation_start:validation_end].copy(),
-        test=frame.iloc[test_start:].copy(),
-    )
+    train_end_time = unique_times[train_end - 1]
+    validation_start_time = unique_times[validation_start]
+    validation_end_time = unique_times[validation_end - 1]
+    test_start_time = unique_times[test_start]
+
+    train = frame.loc[frame.index <= train_end_time].copy()
+    validation = frame.loc[
+        (frame.index >= validation_start_time) & (frame.index <= validation_end_time)
+    ].copy()
+    test = frame.loc[frame.index >= test_start_time].copy()
+
+    return TimeSplit(train=train, validation=validation, test=test)
 
 
 def assert_feature_availability(
