@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("stable_baselines3")
 
+from forex_ai.data import write_parquet_dataset
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
 from forex_ai.training import DQNConfig, train_dqn
 
@@ -74,3 +75,25 @@ def test_dqn_training_can_resume_from_model_and_replay_buffer(tmp_path):
     assert resumed_model.is_file()
     assert metadata["num_timesteps"] >= 64
     assert metadata["resume_checkpoint"] == str(first_model)
+
+
+def test_training_metadata_records_dataset_checksum(tmp_path):
+    frame = quotes()
+    dataset = tmp_path / "train.parquet"
+    manifest_path = write_parquet_dataset(
+        frame, dataset, provider="synthetic-fixture", instrument="EURUSD",
+        source_reference="test fixture", license_notes="Synthetic test data",
+        extra_metadata={"partition": "train", "parent_dataset_sha256": "a" * 64},
+    )
+    manifest = json.loads(manifest_path.read_text())
+    env = GymnasiumQuoteTradingEnv(frame, lookback=10)
+    config = DQNConfig(
+        total_timesteps=16, buffer_size=128, learning_starts=4,
+        batch_size=4, checkpoint_frequency=8, seed=3, device="cpu",
+    )
+    run_dir = tmp_path / "metadata-run"
+    train_dqn(env, run_dir, config=config, dataset_manifest_path=manifest_path)
+    metadata = json.loads((run_dir / "run_metadata.json").read_text())
+    assert metadata["dataset_manifest"]["data_sha256"] == manifest["sha256"]
+    assert metadata["dataset_manifest"]["partition"] == "train"
+    assert metadata["dataset_manifest"]["parent_dataset_sha256"] == "a" * 64
