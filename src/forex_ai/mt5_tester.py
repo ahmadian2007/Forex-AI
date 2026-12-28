@@ -304,8 +304,10 @@ def run_terminal(
     if terminal_profile.get("connected") is not True or not isinstance(terminal_profile.get("build"), int):
         raise MT5TesterError("broker profile lacks connected terminal/build evidence")
     captured = datetime.fromisoformat(profile_data["captured_at_utc"])
+    if captured.tzinfo is None:
+        raise MT5TesterError("broker profile capture timestamp must be timezone-aware")
     age_seconds = (datetime.now(timezone.utc) - captured.astimezone(timezone.utc)).total_seconds()
-    if captured.tzinfo is None or age_seconds < -300:
+    if age_seconds < -300:
         raise MT5TesterError("broker profile capture timestamp is invalid or in the future")
     if age_seconds > 86400:
         raise MT5TesterError("broker profile is older than 24 hours; recapture before launching")
