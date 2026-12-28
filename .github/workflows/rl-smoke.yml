@@ -1,7 +1,7 @@
 name: optional-rl-smoke
 
 concurrency:
-  group: rl-smoke-${{ github.ref }}
+  group: rl-smoke-validation-${{ github.ref }}
   cancel-in-progress: true
 
 on:
