@@ -135,7 +135,7 @@ def analyze_walk_forward_pbo(
         end = pd.Timestamp(current["validation_end_utc"])
         if start.tzinfo is None or end.tzinfo is None or end < start:
             raise ValueError("validation fold boundaries must be valid timezone-aware UTC timestamps")
-        if start.tz_convert("UTC") != start or end.tz_convert("UTC") != end:
+        if str(start.tz) != "UTC" or str(end.tz) != "UTC":
             raise ValueError("validation fold boundaries must be normalized to UTC")
         if fold_id in by_fold and by_fold[fold_id] != current:
             raise ValueError("a fold has inconsistent validation boundaries across seeds")

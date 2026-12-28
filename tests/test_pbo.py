@@ -48,7 +48,7 @@ def make_report(*, overlap=False, locked=False):
                 rows.append({
                     "fold": fold + 1, "seed": seed,
                     "sharpe_ratio": bias + fold * 0.1,
-                    "max_drawdown": -(bias + fold * 0.1) / 10.0,
+                    "max_drawdown": (bias + fold * 0.1) / 10.0,
                 })
         models[name] = {"fold_metrics": rows}
     return {
