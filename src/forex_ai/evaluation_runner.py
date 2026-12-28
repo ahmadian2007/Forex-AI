@@ -56,6 +56,13 @@ def evaluate_sb3_model(
     if not math.isfinite(equity[0]) or equity[0] <= 0:
         raise ValueError("evaluation environment returned invalid initial equity")
     actions: dict[str, int] = {}
+    closed_trade_pnls: list[float] = []
+    open_commission = 0.0
+    open_step: int | None = None
+    exposure_steps = 0
+    turnover_units = 0.0
+    holding_steps: list[int] = []
+    total_commission = 0.0
     steps = 0
     terminated = truncated = False
     while not (terminated or truncated):
@@ -71,13 +78,59 @@ def evaluate_sb3_model(
             raise ValueError("evaluation environment returned invalid equity")
         equity.append(current_equity)
         steps += 1
+        if info.get("exposure_during_transition", info.get("position") is not None):
+            exposure_steps += 1
+        for event in info.get("events", []):
+            turnover_units += float(event["units"])
+            total_commission += float(event.get("commission_quote", 0.0))
+            if event["event"] == "open":
+                open_commission = float(event.get("commission_quote", 0.0))
+                open_step = steps
+            elif event["event"] == "close":
+                net_trade = (
+                    float(event["gross_pnl_quote"])
+                    - open_commission
+                    - float(event.get("commission_quote", 0.0))
+                )
+                closed_trade_pnls.append(net_trade)
+                if open_step is not None:
+                    holding_steps.append(steps - open_step)
+                open_commission = 0.0
+                open_step = None
 
     if truncated or not terminated:
         raise RuntimeError("evaluation must finish the complete partition without truncation")
 
-    metrics = calculate_performance_metrics(
-        equity, periods_per_year=periods_per_year
+    metrics_object = calculate_performance_metrics(
+        equity, periods_per_year=periods_per_year,
+        trade_pnls=closed_trade_pnls if closed_trade_pnls else None,
     )
+    metrics = metrics_object.to_dict()
+    unbounded_profit_factor = (
+        metrics["profit_factor"] is not None
+        and math.isinf(metrics["profit_factor"])
+    )
+    if unbounded_profit_factor:
+        metrics["profit_factor"] = None
+    metrics.update({
+        "profit_factor_status": (
+            "unbounded_no_losses" if unbounded_profit_factor
+            else "finite" if metrics["profit_factor"] is not None
+            else "no_closed_trades"
+        ),
+        "closed_trade_count": len(closed_trade_pnls),
+        "win_rate": (
+            sum(pnl > 0 for pnl in closed_trade_pnls) / len(closed_trade_pnls)
+            if closed_trade_pnls else None
+        ),
+        "exposure_fraction": exposure_steps / steps if steps else 0.0,
+        "turnover_units": turnover_units,
+        "average_holding_steps": (
+            float(np.mean(holding_steps)) if holding_steps else None
+        ),
+        "total_commission_quote": total_commission,
+        "net_closed_trade_pnl_quote": float(sum(closed_trade_pnls)),
+    })
     model_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
     report = {
         "evaluation_schema_version": 1,
@@ -93,7 +146,8 @@ def evaluate_sb3_model(
         "truncated": bool(truncated),
         "actions": actions,
         "equity_curve": equity,
-        "metrics": metrics.to_dict(),
+        "closed_trade_pnls_quote": closed_trade_pnls,
+        "metrics": metrics,
         "locked_test_authorized": bool(partition == "test" and allow_locked_test),
     }
     report_path = destination / "evaluation.json"

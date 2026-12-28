@@ -79,3 +79,40 @@ def test_evaluation_requires_fresh_output_directory(tmp_path):
             HoldPolicy(), artifact, make_env(), output,
             algorithm="DQN", partition="validation",
         )
+
+
+class AlwaysLongPolicy:
+    def predict(self, observation, deterministic=False):
+        assert deterministic is True
+        return 1, None
+
+
+def test_evaluator_reports_closed_trade_exposure_turnover_and_unbounded_pf(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"long-policy")
+    report_path = evaluate_sb3_model(
+        AlwaysLongPolicy(), artifact, make_env(), tmp_path / "long-evaluation",
+        algorithm="DQN", partition="validation",
+    )
+    report = json.loads(report_path.read_text())
+    metrics = report["metrics"]
+    assert metrics["closed_trade_count"] == 1
+    assert metrics["win_rate"] == 1.0
+    assert metrics["exposure_fraction"] > 0
+    assert metrics["turnover_units"] == pytest.approx(2000.0)
+    assert metrics["profit_factor"] is None
+    assert metrics["profit_factor_status"] == "unbounded_no_losses"
+    assert len(report["closed_trade_pnls_quote"]) == 1
+
+
+def test_evaluator_reports_no_trade_profit_factor_without_invalid_json(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"hold-policy")
+    report_path = evaluate_sb3_model(
+        HoldPolicy(), artifact, make_env(), tmp_path / "hold-evaluation",
+        algorithm="DQN", partition="validation",
+    )
+    report = json.loads(report_path.read_text())
+    assert report["metrics"]["closed_trade_count"] == 0
+    assert report["metrics"]["profit_factor"] is None
+    assert report["metrics"]["profit_factor_status"] == "no_closed_trades"
