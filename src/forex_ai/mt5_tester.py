@@ -269,6 +269,165 @@ def run_terminal(
     return return_code
 
 
+
+class _ReportTextParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.text_parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        if data.strip():
+            self.text_parts.append(data.strip())
+
+
+def verify_tester_completion(
+    run_dir: str | Path, report_path: str | Path, completion_path: str | Path,
+) -> dict[str, Any]:
+    """Require successful terminal exit, EA OnTester marker, and readable HTML report."""
+    folder = Path(run_dir)
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise MT5TesterError("run manifest is missing")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("status") != "terminal_exited":
+        raise MT5TesterError("terminal must exit successfully before completion verification")
+    marker_file, report_file = Path(completion_path), Path(report_path)
+    if not marker_file.is_file() or marker_file.stat().st_size == 0:
+        raise MT5TesterError("EA completion marker is missing or empty")
+    if not report_file.is_file() or report_file.stat().st_size == 0:
+        raise MT5TesterError("MT5 Strategy Tester report is missing or empty")
+    try:
+        marker = json.loads(marker_file.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise MT5TesterError("EA completion marker is not valid JSON") from exc
+    config = manifest.get("config") or {}
+    if marker.get("schema_version") != SCHEMA_VERSION or marker.get("status") != "tester_completed":
+        raise MT5TesterError("EA completion marker does not confirm supported tester completion")
+    if marker.get("run_id") != manifest.get("run_id"):
+        raise MT5TesterError("EA completion marker run_id does not match manifest")
+    if marker.get("symbol") != config.get("symbol"):
+        raise MT5TesterError("EA completion symbol does not match requested symbol")
+    if marker.get("period_seconds") != _TIMEFRAME_SECONDS.get(config.get("timeframe")):
+        raise MT5TesterError("EA completion timeframe does not match requested timeframe")
+    for field in ("steps", "deals_logged", "tester_deals", "first_tick_time", "last_tick_time"):
+        if not isinstance(marker.get(field), int) or marker[field] < 0:
+            raise MT5TesterError(f"EA completion marker has invalid {field}")
+    if marker["steps"] <= 0 or marker["first_tick_time"] <= 0 or marker["last_tick_time"] < marker["first_tick_time"]:
+        raise MT5TesterError("EA completion marker has inconsistent step/tick counts")
+    if marker["deals_logged"] != marker["tester_deals"]:
+        raise MT5TesterError("EA deal ledger count differs from MT5 STAT_DEALS")
+    if not isinstance(marker.get("tester_profit"), (int, float)) or not math.isfinite(marker["tester_profit"]):
+        raise MT5TesterError("EA completion marker has invalid tester_profit")
+
+    report_bytes = report_file.read_bytes()
+    report_text = report_bytes.decode("utf-8", errors="replace")
+    if "<html" not in report_text[:4096].lower():
+        raise MT5TesterError("tester report is not recognizable HTML")
+    parser = _ReportTextParser()
+    try:
+        parser.feed(report_text)
+        parser.close()
+    except Exception as exc:
+        raise MT5TesterError("tester report could not be parsed as HTML") from exc
+    if len(" ".join(parser.text_parts)) < 20:
+        raise MT5TesterError("tester report contains no readable report text")
+
+    marker_copy, report_copy = folder / "completion_marker.json", folder / "tester_report.htm"
+    if marker_copy.exists() or report_copy.exists() or (folder / "tester_completion.json").exists():
+        raise FileExistsError("tester completion artifacts already exist; refusing to overwrite")
+    if marker_file.resolve() != marker_copy.resolve():
+        shutil.copy2(marker_file, marker_copy)
+    if report_file.resolve() != report_copy.resolve():
+        shutil.copy2(report_file, report_copy)
+    result = {
+        "schema_version": SCHEMA_VERSION, "run_id": manifest["run_id"],
+        "status": "tester_completed", "steps": marker["steps"],
+        "deals_logged": marker["deals_logged"], "tester_deals": marker["tester_deals"],
+        "first_tick_time": marker["first_tick_time"], "last_tick_time": marker["last_tick_time"],
+        "tester_profit": float(marker["tester_profit"]),
+        "completion_marker_sha256": sha256_file(marker_copy),
+        "report_file_name": report_file.name, "report_sha256": sha256_file(report_copy),
+        "report_size_bytes": report_copy.stat().st_size,
+    }
+    _json_write(folder / "tester_completion.json", result)
+    manifest["status"] = "tester_completed"
+    manifest["artifacts"]["completion_marker.json"] = result["completion_marker_sha256"]
+    manifest["artifacts"]["tester_report.htm"] = result["report_sha256"]
+    _json_write(manifest_path, manifest)
+    _append_event(folder / "events.jsonl", "tester_completion_verified", **result)
+    return result
+
+
+def ingest_deal_file(source: str | Path, run_dir: str | Path) -> dict[str, Any]:
+    """Validate the deal ledger and summarize account-currency cost components."""
+    source_path, folder = Path(source), Path(run_dir)
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise MT5TesterError("run manifest is missing")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    run_id, config = manifest.get("run_id"), manifest.get("config") or {}
+    if not run_id or not source_path.is_file():
+        raise MT5TesterError("run_id or deal ledger is missing")
+    rows: list[dict[str, Any]] = []
+    tickets: set[int] = set()
+    with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\\t")
+        if tuple(reader.fieldnames or ()) != DEAL_COLUMNS:
+            raise MT5TesterError("deal ledger header does not match schema v1")
+        for line_number, raw in enumerate(reader, start=2):
+            try:
+                row = {
+                    "run_id": raw["run_id"], "deal_ticket": int(raw["deal_ticket"]),
+                    "order_ticket": int(raw["order_ticket"]), "position_id": int(raw["position_id"]),
+                    "symbol": raw["symbol"], "time_msc": int(raw["time_msc"]),
+                    "deal_type": int(raw["deal_type"]), "deal_entry": int(raw["deal_entry"]),
+                    "deal_reason": int(raw["deal_reason"]), "magic": int(raw["magic"]),
+                    "volume": float(raw["volume"]), "price": float(raw["price"]),
+                    "commission": float(raw["commission"]), "swap": float(raw["swap"]),
+                    "profit": float(raw["profit"]), "fee": float(raw["fee"]),
+                }
+            except (TypeError, ValueError, KeyError) as exc:
+                raise MT5TesterError(f"invalid deal field at row {line_number}") from exc
+            if row["run_id"] != run_id or row["symbol"] != config.get("symbol"):
+                raise MT5TesterError(f"deal run/symbol mismatch at row {line_number}")
+            if row["magic"] != config.get("magic", 62026001):
+                raise MT5TesterError(f"deal magic mismatch at row {line_number}")
+            if min(row["deal_ticket"], row["order_ticket"], row["position_id"], row["time_msc"]) <= 0:
+                raise MT5TesterError(f"invalid deal/order/position ticket at row {line_number}")
+            if row["deal_ticket"] in tickets:
+                raise MT5TesterError(f"duplicate deal ticket at row {line_number}")
+            tickets.add(row["deal_ticket"])
+            if row["deal_type"] < 0 or row["deal_entry"] not in (0, 1, 2, 3):
+                raise MT5TesterError(f"invalid deal classification at row {line_number}")
+            numeric = ("volume", "price", "commission", "swap", "profit", "fee")
+            if not all(math.isfinite(row[key]) for key in numeric):
+                raise MT5TesterError(f"non-finite deal value at row {line_number}")
+            if row["volume"] <= 0 or row["price"] <= 0:
+                raise MT5TesterError(f"invalid deal volume/price at row {line_number}")
+            rows.append(row)
+
+    target = folder / "deals.tsv"
+    summary_path = folder / "deal_ingestion_summary.json"
+    if summary_path.exists() or (target.exists() and source_path.resolve() != target.resolve()):
+        raise FileExistsError("deal ingestion artifacts already exist; refusing to overwrite")
+    if source_path.resolve() != target.resolve():
+        shutil.copy2(source_path, target)
+    totals = {key: float(sum(row[key] for row in rows))
+              for key in ("commission", "swap", "profit", "fee")}
+    summary = {
+        "schema_version": SCHEMA_VERSION, "run_id": run_id, "status": "deals_ingested",
+        "deal_count": len(rows), "deal_tickets": sorted(tickets),
+        "account_currency_totals": totals, "net_deal_result_account_currency": sum(totals.values()),
+        "deal_ledger_sha256": sha256_file(target),
+    }
+    _json_write(summary_path, summary)
+    manifest["artifacts"]["deals.tsv"] = summary["deal_ledger_sha256"]
+    _json_write(manifest_path, manifest)
+    _append_event(folder / "events.jsonl", "deals_ingested",
+                  run_id=run_id, deal_count=len(rows), deal_ledger_sha256=summary["deal_ledger_sha256"])
+    return summary
+
+
 def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str, Any]:
     """Validate EA TSV telemetry and write a durable ingestion summary."""
     source_path, folder = Path(source), Path(run_dir)
@@ -342,8 +501,11 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
     if not rows:
         raise MT5TesterError("transition artifact contains no decision rows")
     copied = folder / "transitions.tsv"
+    summary_path = folder / "ingestion_summary.json"
+    if summary_path.exists() or (copied.exists() and source_path.resolve() != copied.resolve()):
+        raise FileExistsError("transition ingestion artifacts already exist; refusing to overwrite")
     if source_path.resolve() != copied.resolve():
-        copied.write_bytes(source_path.read_bytes())
+        shutil.copy2(source_path, copied)
     summary = {
         "summary_schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -358,8 +520,7 @@ def ingest_transition_file(source: str | Path, run_dir: str | Path) -> dict[str,
         "actions": {str(action): sum(row["action"] == action for row in rows) for action in (0, 1, 3)},
         "transition_sha256": sha256_file(copied),
     }
-    _json_write(folder / "ingestion_summary.json", summary)
-    manifest["status"] = "ingested"
+    _json_write(summary_path, summary)
     manifest["artifacts"]["transitions.tsv"] = summary["transition_sha256"]
     _json_write(manifest_path, manifest)
     _append_event(folder / "events.jsonl", "transitions_ingested",
