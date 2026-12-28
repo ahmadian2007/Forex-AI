@@ -1,0 +1,28 @@
+name: optional-rl-smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [foundation]
+    paths:
+      - "src/forex_ai/**"
+      - "tests/test_sb3_smoke.py"
+      - "requirements-rl.txt"
+      - ".github/workflows/rl-smoke.yml"
+
+jobs:
+  dqn-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional RL dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-rl.txt
+      - name: Run DQN smoke tests
+        env:
+          PYTHONPATH: src
+        run: pytest -q tests/test_sb3_smoke.py
