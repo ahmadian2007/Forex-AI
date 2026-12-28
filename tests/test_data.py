@@ -133,3 +133,31 @@ def test_chronological_partitions_reject_frame_not_matching_source(tmp_path):
             altered, tmp_path / "splits", source_data_path=source,
             source_manifest_path=source_manifest,
         )
+
+
+def test_partitioning_uses_availability_time_and_keeps_tied_events_together(tmp_path):
+    timestamps = pd.date_range("2024-01-01", periods=100, freq="min", tz="UTC")
+    availability = list(timestamps)
+    for i in range(60, 65):
+        availability[i] = timestamps[59]
+    frame = pd.DataFrame({
+        "timestamp": timestamps,
+        "available_at": availability,
+        "bid": [1.1 + i * 0.00001 for i in range(100)],
+        "ask": [1.1002 + i * 0.00001 for i in range(100)],
+    })
+    source = tmp_path / "source-with-availability.parquet"
+    manifest = write_parquet_dataset(
+        frame, source, provider="fixture", instrument="EURUSD",
+        source_reference="synthetic", license_notes="Synthetic test data",
+    )
+    splits = write_chronological_splits(
+        frame, tmp_path / "availability-splits",
+        source_data_path=source, source_manifest_path=manifest,
+        train_fraction=0.6, validation_fraction=0.2, test_fraction=0.2,
+    )
+    parts = [load_quotes(splits[name][0]) for name in ("train", "validation", "test")]
+    tied_time = timestamps[59]
+    counts = [int((part["available_at"] == tied_time).sum()) for part in parts]
+    assert counts.count(6) == 1
+    assert sum(counts) == 6
