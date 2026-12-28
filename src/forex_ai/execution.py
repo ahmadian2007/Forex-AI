@@ -94,6 +94,8 @@ def execute_market_order(
     availability = pd.to_datetime(quotes[availability_col], errors="raise")
     if availability.dt.tz is None or str(availability.dt.tz) != "UTC":
         raise ValueError(f"{availability_col} must be timezone-aware UTC")
+    if not availability.is_monotonic_increasing:
+        raise ValueError(f"{availability_col} must be sorted in ascending order")
 
     eligible = availability > decision
     positions = eligible.to_numpy().nonzero()[0]
