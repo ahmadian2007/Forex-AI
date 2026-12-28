@@ -33,9 +33,11 @@ def test_cost_stress_runs_identical_frozen_policy_under_cost_scenarios(tmp_path)
         {"initial_balance": 10000, "units": 1000, "lookback": 10,
          "commission_quote_per_unit_per_side": 0.0, "slippage_price": 0.0},
         scenarios, tmp_path / "stress", algorithm="DQN",
+        provenance={"validation_dataset_sha256": "a" * 64},
     )
     report = json.loads(report_path.read_text())
     assert report["locked_test_used"] is False
+    assert report["provenance"]["validation_dataset_sha256"] == "a" * 64
     assert len(report["scenarios"]) == 2
     base_return = report["scenarios"][0]["metrics"]["total_return"]
     wide_return = report["scenarios"][1]["metrics"]["total_return"]

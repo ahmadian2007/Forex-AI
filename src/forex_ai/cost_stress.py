@@ -26,6 +26,7 @@ def evaluate_sb3_cost_stress(
     *,
     algorithm: str,
     periods_per_year: float | None = None,
+    provenance: Mapping[str, Any] | None = None,
 ) -> Path:
     """Evaluate one frozen model under increasing spread/commission/slippage.
 
@@ -119,6 +120,7 @@ def evaluate_sb3_cost_stress(
         "model_sha256": model_sha,
         "partition": "validation",
         "locked_test_used": False,
+        "provenance": dict(provenance or {}),
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "quote_row_count": len(quotes),
         "quote_start_utc": pd.Timestamp(quotes["timestamp"].iloc[0]).isoformat(),

@@ -61,5 +61,7 @@ Use `scripts/stress_test_sb3.py` to replay the same frozen policy and
 validation chronology under wider spreads, higher commission and more
 slippage. The default scenarios are base, 1.5x and 2x all three costs; custom
 scenarios can be supplied as `name:spread:commission:slippage`. The output
-contains each deterministic evaluation report and a hash-linked summary. It
-does not accept locked-test data and does not tune the model.
+contains each deterministic evaluation report and a hash-linked summary,
+including the validation dataset/manifest, training dataset/manifest, model,
+and training-metadata checksums. It does not accept locked-test data and does
+not tune the model.

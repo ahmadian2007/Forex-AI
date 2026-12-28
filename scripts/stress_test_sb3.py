@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from forex_ai.cost_stress import evaluate_sb3_cost_stress
-from forex_ai.data import load_quotes, verify_dataset_manifest
+from forex_ai.data import load_quotes, sha256_file, verify_dataset_manifest
 from forex_ai.gym_env import GymnasiumQuoteTradingEnv
 
 
@@ -52,8 +52,8 @@ def main() -> None:
     if metadata.get("algorithm") != args.algorithm or metadata.get("model_sha256") != model_sha:
         raise ValueError("model algorithm or checksum does not match training metadata")
     train_manifest = metadata.get("dataset_manifest") or {}
-    if train_manifest.get("partition") != "train":
-        raise ValueError("model metadata must identify a train-only source partition")
+    if train_manifest.get("partition") != "train" or not train_manifest.get("data_sha256"):
+        raise ValueError("model metadata must identify a checksummed train-only source partition")
     parent_sha = train_manifest.get("parent_dataset_sha256")
     if not isinstance(parent_sha, str) or len(parent_sha) != 64:
         raise ValueError("training metadata is missing its parent dataset checksum")
@@ -96,6 +96,14 @@ def main() -> None:
     report = evaluate_sb3_cost_stress(
         model, model_path, quotes, environment, scenarios, args.output_dir,
         algorithm=args.algorithm,
+        provenance={
+            "validation_dataset_sha256": manifest["sha256"],
+            "validation_manifest_sha256": sha256_file(args.manifest),
+            "training_dataset_sha256": train_manifest["data_sha256"],
+            "training_manifest_sha256": train_manifest.get("manifest_sha256"),
+            "training_metadata_sha256": hashlib.sha256(metadata_bytes).hexdigest(),
+            "parent_dataset_sha256": extra["parent_dataset_sha256"],
+        },
     )
     print(json.dumps({"report": str(report), "model_sha256": model_sha,
                       "validation_dataset_sha256": manifest["sha256"]}, indent=2))
