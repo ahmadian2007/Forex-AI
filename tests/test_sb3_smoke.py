@@ -106,6 +106,11 @@ def test_training_metadata_records_dataset_checksum(tmp_path):
     assert metadata["dataset_manifest"]["parent_dataset_sha256"] == "a" * 64
     assert metadata["environment"]["quote_row_count"] == len(frame)
     assert metadata["environment"]["lookback"] == 10
+    assert metadata["environment"]["observation_size"] == 24
+    assert metadata["environment"]["action_count"] == 4
+    assert metadata["environment"]["observation_schema"][-2:] == [
+        "realized_balance_return", "episode_remaining_fraction"
+    ]
     assert metadata["device"] == "cpu"
     assert "code_revision" in metadata
     import hashlib
