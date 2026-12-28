@@ -42,9 +42,32 @@ int OnInit()
       Print("ForexAI: invalid InpRunId");
       return INIT_PARAMETERS_INCORRECT;
    }
-   if(InpLots <= 0.0 || InpMagic == 0 || InpExpectedLeverage <= 0 ||
+   if(InpLots <= 0.0 || InpMagic == 0 || InpExpectedLeverage <= 0 || StringLen(InpExpectedSymbol) == 0 ||
       InpExpectedDeposit <= 0.0 || StringLen(InpExpectedServer) == 0)
       return INIT_PARAMETERS_INCORRECT;
+
+   if(_Symbol != InpExpectedSymbol)
+   {
+      PrintFormat("ForexAI: exact symbol mismatch; expected=%s actual=%s", InpExpectedSymbol, _Symbol);
+      return INIT_FAILED;
+   }
+   double volume_min = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
+   double volume_max = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
+   double volume_step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
+   if(volume_min <= 0.0 || volume_max < volume_min || volume_step <= 0.0 ||
+      InpLots < volume_min - 1e-10 || InpLots > volume_max + 1e-10)
+   {
+      PrintFormat("ForexAI: requested lots %.8f outside symbol limits [%.8f, %.8f]",
+                  InpLots, volume_min, volume_max);
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   double volume_steps = (InpLots - volume_min) / volume_step;
+   if(MathAbs(volume_steps - MathRound(volume_steps)) > 1e-8)
+   {
+      PrintFormat("ForexAI: requested lots %.8f do not align with volume step %.8f from min %.8f",
+                  InpLots, volume_step, volume_min);
+      return INIT_PARAMETERS_INCORRECT;
+   }
 
    string actual_server = AccountInfoString(ACCOUNT_SERVER);
    string actual_currency = AccountInfoString(ACCOUNT_CURRENCY);

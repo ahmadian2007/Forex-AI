@@ -134,7 +134,7 @@ def test_run_terminal_installs_inputs_and_records_lifecycle(tmp_path, monkeypatc
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
         "symbol_spec": {
             "name": cfg.symbol, "digits": 5, "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
         }, "terminal": {"build": 5500, "connected": True},
     }))
@@ -176,7 +176,7 @@ def test_run_terminal_refuses_to_overwrite_tester_inputs(tmp_path, monkeypatch):
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
         "symbol_spec": {
             "name": cfg.symbol, "digits": 5, "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
         }, "terminal": {"build": 5500, "connected": True},
     }))
@@ -204,6 +204,7 @@ def test_symbol_suffix_at_is_preserved_in_mt5_config_and_inputs(tmp_path):
     assert manifest["config"]["symbol"] == "EURUSD@"
     assert "Symbol=EURUSD@" in (folder / "tester.ini").read_text()
     assert "InpMagic=62026001" in (folder / "expert_inputs.set").read_text()
+    assert "InpExpectedSymbol=EURUSD@" in (folder / "expert_inputs.set").read_text()
 
 
 def write_deals(path, run_id="poc-001", symbol="EURUSD", rows=None, columns=DEAL_COLUMNS):
@@ -385,7 +386,7 @@ def test_prepare_binds_run_to_sanitized_broker_profile(tmp_path):
         },
         "symbol_spec": {
             "name": "EURUSD@", "digits": 5, "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
         },
         "terminal": {}, "privacy": {"account_login_included": False},
@@ -451,7 +452,7 @@ def test_run_terminal_refuses_launch_without_broker_profile_or_compiled_ea(tmp_p
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
         "symbol_spec": {
             "name": cfg.symbol, "digits": 5, "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
         }, "terminal": {"build": 5500, "connected": True},
     }))
@@ -496,7 +497,7 @@ def test_prepare_broker_profile_enforces_volume_minimum_and_step(tmp_path):
         },
         "symbol_spec": {
             "name": "EURUSD@", "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.1, "volume_max": 10.0, "volume_step": 0.1,
         },
     }
@@ -531,7 +532,7 @@ def test_run_terminal_rejects_modified_prepared_inputs(tmp_path, monkeypatch):
                     "leverage": int(cfg.leverage.split(":")[1]), "trade_mode": 0},
         "symbol_spec": {
             "name": cfg.symbol, "point": 0.00001,
-            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,
+            "trade_contract_size": 100000.0, "trade_tick_size": 0.00001,\n            "trade_tick_value": 1.0, "trade_tick_value_profit": 1.0, "trade_tick_value_loss": 1.0,
             "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01,
         },
         "terminal": {"build": 5500, "connected": True},

@@ -131,6 +131,7 @@ def _append_event(path: Path, event: str, **fields: Any) -> None:
 def _validate_broker_volume(lots: float, symbol_spec: dict[str, Any]) -> None:
     """Fail closed unless lots obey the captured MT5 symbol volume grid."""
     required = ("point", "trade_contract_size", "trade_tick_size",
+                "trade_tick_value", "trade_tick_value_profit", "trade_tick_value_loss",
                 "volume_min", "volume_max", "volume_step")
     for field in required:
         value = symbol_spec.get(field)

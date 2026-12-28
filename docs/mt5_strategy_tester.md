@@ -237,3 +237,6 @@ conditions and tester deal/report outputs.
 
 
 Before launch, the prepared .ini and .set input files are checksum-verified against the run manifest. When a broker profile is supplied, the configured lot size must be within the captured symbol minimum/maximum and align to its volume step; unsupported or missing volume metadata blocks preparation and launch.
+
+
+The Python preparation gate and the EA's own OnInit gate both enforce the exact expected symbol and the broker's minimum/maximum/step lot grid. The profile must also include positive tick-size and tick-value fields; an incomplete symbol specification blocks the tester run.
