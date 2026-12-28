@@ -21,6 +21,10 @@ def main() -> None:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--resume-checkpoint")
     parser.add_argument("--resume-replay-buffer")
+    parser.add_argument(
+        "--resume-run-metadata",
+        help="Matching run_metadata.json required when resuming the final saved model.",
+    )
     args = parser.parse_args()
 
     config_data = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -81,6 +85,7 @@ def main() -> None:
         dataset_manifest_path=args.manifest,
         resume_checkpoint=args.resume_checkpoint,
         resume_replay_buffer=args.resume_replay_buffer,
+        resume_metadata_path=args.resume_run_metadata,
     )
     print(json.dumps({
         "model": str(model_path),
