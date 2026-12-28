@@ -4,3 +4,4 @@ pandas
 pyarrow
 PyYAML
 pytest
+gymnasium
