@@ -13,9 +13,10 @@ on:
       - "tests/test_sb3_smoke.py"
       - "tests/test_qrdqn_training.py"
       - "tests/test_ppo_training.py"
+      - "tests/test_walk_forward_rl_smoke.py"
       - "scripts/train_qrdqn.py"
       - "scripts/train_ppo.py"
-      - "src/forex_ai/ppo_training.py"
+      - "scripts/run_walk_forward.py"
       - "pyproject.toml"
       - "requirements-rl.txt"
       - ".github/workflows/rl-smoke.yml"
@@ -34,7 +35,7 @@ jobs:
           pip install -r requirements.txt
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install stable-baselines3 sb3-contrib
-      - name: Run DQN, QR-DQN and PPO smoke tests
+      - name: Run DQN, QR-DQN, PPO and walk-forward CPU smoke tests
         env:
           PYTHONPATH: src
-        run: pytest -q tests/test_sb3_smoke.py tests/test_qrdqn_training.py tests/test_ppo_training.py
+        run: pytest -q tests/test_sb3_smoke.py tests/test_qrdqn_training.py tests/test_ppo_training.py tests/test_walk_forward_rl_smoke.py

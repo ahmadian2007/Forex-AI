@@ -65,3 +65,6 @@ contains each deterministic evaluation report and a hash-linked summary,
 including the validation dataset/manifest, training dataset/manifest, model,
 and training-metadata checksums. It does not accept locked-test data and does
 not tune the model.
+
+
+The optional CPU RL workflow also runs a tiny end-to-end walk-forward smoke experiment across DQN, QR-DQN and PPO. This validates the actual trainer metadata/lineage contracts and common evaluation pipeline on synthetic data; it is a software smoke test, not a market-performance result.
