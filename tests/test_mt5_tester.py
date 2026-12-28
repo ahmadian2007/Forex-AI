@@ -32,6 +32,8 @@ def test_prepare_creates_manifest_config_and_event_log(tmp_path):
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["status"] == "prepared"
     assert manifest["run_id"] == "poc-001"
+    assert "[Common]" in (folder / "tester.ini").read_text()
+    assert "ShutdownTerminal=1" in (folder / "tester.ini").read_text()
     assert "Model=4" in (folder / "tester.ini").read_text()
     assert "ExpertParameters=poc-001.set" in (folder / "tester.ini").read_text()
     assert "InpRunId=poc-001\n" in (folder / "expert_inputs.set").read_text()
