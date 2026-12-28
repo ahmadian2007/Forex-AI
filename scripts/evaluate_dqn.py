@@ -144,7 +144,14 @@ def main() -> None:
         },
     }
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    print(json.dumps({"results": str(output), "metrics": metrics}, indent=2))
+    print(json.dumps({
+        "results": str(output),
+        "metrics": compact_metrics(metrics),
+        "baselines": {
+            name: compact_metrics(values)
+            for name, values in baseline_metrics.items()
+        },
+    }, indent=2))
 
 
 if __name__ == "__main__":
