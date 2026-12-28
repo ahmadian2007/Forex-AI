@@ -168,7 +168,7 @@ def test_observation_exposes_realized_balance_and_episode_horizon():
     env.step(1)
     after_close, _, _, _, info = env.step(3)
     assert info["position"] is None
-    assert after_close[-2] < 1.0
+    assert after_close[-2] < 0.0
     assert after_close[-1] == pytest.approx(0.8)
 
 
