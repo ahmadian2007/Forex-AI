@@ -33,3 +33,6 @@ conversion, margin, stop-out, liquidity, partial fills, market impact, and
 broker-specific execution constraints are not yet fully represented by the
 Python simulator. Do not interpret these scenarios as live-performance
 estimates or use them to select on the locked test.
+
+
+If the configured base commission or slippage is zero, a multiplier alone cannot create a cost shock. Custom scenarios may append absolute commission and slippage additions using `name:spread_multiplier:commission_multiplier:slippage_multiplier:commission_add_quote_per_unit_per_side:slippage_add_price`. Each scenario also writes the transformed validation quotes and a manifest linked to the original validation partition; evaluation hashes refer to the transformed data actually replayed.

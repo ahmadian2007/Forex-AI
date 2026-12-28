@@ -91,6 +91,41 @@ def test_cost_stress_binds_each_scenario_to_validation_manifest(tmp_path):
     report = json.loads(report_path.read_text())
     scenario = report["scenarios"][0]
     evaluation = json.loads((tmp_path / "bound-stress" / "base" / "evaluation.json").read_text())
-    assert evaluation["dataset"]["sha256"] == json.loads(manifest_path.read_text())["sha256"]
+    stressed_manifest = json.loads((tmp_path / "bound-stress" / "base" / "quotes.parquet.manifest.json").read_text())
+    assert evaluation["dataset"]["sha256"] == stressed_manifest["sha256"]
+    assert stressed_manifest["extra_metadata"]["source_validation_dataset_sha256"] == json.loads(manifest_path.read_text())["sha256"]
     assert evaluation["provenance"]["cost_scenario"] == "base"
     assert scenario["metrics"]["total_return"] == evaluation["metrics"]["total_return"]
+
+
+def test_cost_stress_supports_absolute_cost_additions_with_zero_base_costs(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    report_path = evaluate_sb3_cost_stress(
+        AlwaysLong(), artifact, make_rising_quotes(),
+        {"initial_balance": 10000, "units": 1000, "lookback": 10,
+         "commission_quote_per_unit_per_side": 0.0, "slippage_price": 0.0},
+        [
+            {"name": "base"},
+            {"name": "added", "commission_add_quote_per_unit_per_side": 0.0002,
+             "slippage_add_price": 0.00001},
+        ],
+        tmp_path / "absolute-stress", algorithm="DQN",
+    )
+    report = json.loads(report_path.read_text())
+    base, stressed = report["scenarios"]
+    assert stressed["commission_quote_per_unit_per_side"] == pytest.approx(0.0002)
+    assert stressed["slippage_price"] == pytest.approx(0.00001)
+    assert stressed["metrics"]["total_return"] < base["metrics"]["total_return"]
+
+
+def test_cost_stress_rejects_negative_absolute_cost_additions(tmp_path):
+    artifact = tmp_path / "policy.zip"
+    artifact.write_bytes(b"frozen-policy")
+    with pytest.raises(ValueError, match="commission_add"):
+        evaluate_sb3_cost_stress(
+            AlwaysLong(), artifact, make_rising_quotes(),
+            {"initial_balance": 10000, "units": 1000, "lookback": 10},
+            [{"name": "invalid", "commission_add_quote_per_unit_per_side": -0.1}],
+            tmp_path / "negative-add", algorithm="DQN",
+        )

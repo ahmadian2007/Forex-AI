@@ -16,14 +16,19 @@ from forex_ai.gym_env import GymnasiumQuoteTradingEnv
 
 def parse_scenario(value: str) -> dict:
     parts = value.split(":")
-    if len(parts) != 4:
-        raise argparse.ArgumentTypeError("scenario must be name:spread_multiplier:commission_multiplier:slippage_multiplier")
+    if len(parts) not in (4, 5, 6):
+        raise argparse.ArgumentTypeError(
+            "scenario must be name:spread_multiplier:commission_multiplier:slippage_multiplier"
+            "[:commission_add_quote_per_unit_per_side[:slippage_add_price]]"
+        )
     try:
         return {
             "name": parts[0],
             "spread_multiplier": float(parts[1]),
             "commission_multiplier": float(parts[2]),
             "slippage_multiplier": float(parts[3]),
+            "commission_add_quote_per_unit_per_side": float(parts[4]) if len(parts) >= 5 else 0.0,
+            "slippage_add_price": float(parts[5]) if len(parts) == 6 else 0.0,
         }
     except ValueError as exc:
         raise argparse.ArgumentTypeError("scenario multipliers must be numeric") from exc
