@@ -66,7 +66,7 @@ python scripts/evaluate_dqn.py --model experiments/EURUSD-dqn-001/dqn_final.zip 
 
 Only after the research design and model selection are frozen, evaluate the locked test partition by adding `--partition test --confirm-final-test` and supplying the test partition files. The evaluation CLI checks that train/validation/test partitions share the same parent dataset and refuses an unconfirmed final-test evaluation.
 
-Training uses randomized windows of `episode_length` transitions within the training partition; ensure the training partition is longer than `lookback + episode_length`. Evaluation runs deterministically across the complete validation or test partition. Resume by supplying both the saved model and matching replay buffer with `--resume-checkpoint` and `--resume-replay-buffer`. Use a new output directory for the resumed run.
+Training uses randomized windows of `episode_length` transitions within the training partition; ensure the training partition is longer than `lookback + episode_length`. Evaluation runs deterministically across the complete validation or test partition. Resume by supplying the final saved model, its matching replay buffer, and the same run's `run_metadata.json` with `--resume-checkpoint`, `--resume-replay-buffer`, and `--resume-run-metadata`. The trainer verifies artifact hashes, dataset manifest, environment, and immutable DQN settings before loading. Use a new output directory for the resumed run; periodic checkpoints are not yet accepted by this verified-resume path.
 
 Run core tests:
 
