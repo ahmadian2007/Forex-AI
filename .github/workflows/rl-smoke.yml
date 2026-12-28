@@ -1,10 +1,6 @@
 name: optional-rl-smoke
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-concurrency:
   group: rl-smoke-${{ github.ref }}
   cancel-in-progress: true
 
