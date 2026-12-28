@@ -19,7 +19,7 @@ class GymnasiumQuoteTradingEnv(gym.Env):
         super().__init__()
         self.simulator = QuoteTradingSimulator(quotes, **simulator_kwargs)
         lookback = self.simulator.lookback
-        observation_size = 2 * lookback + 2
+        observation_size = 2 * lookback + 4
         self.observation_space = spaces.Box(
             low=-np.inf, high=np.inf, shape=(observation_size,), dtype=np.float32
         )
