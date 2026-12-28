@@ -73,11 +73,14 @@ def test_dqn_training_can_resume_from_model_and_replay_buffer(tmp_path):
         env, resumed_dir, config=config,
         resume_checkpoint=first_model,
         resume_replay_buffer=first_buffer,
+        resume_metadata_path=first_dir / "run_metadata.json",
     )
     metadata = json.loads((resumed_dir / "run_metadata.json").read_text())
     assert resumed_model.is_file()
     assert metadata["num_timesteps"] >= 64
     assert metadata["resume_checkpoint"] == str(first_model)
+    assert metadata["resume_run_metadata"] == str(first_dir / "run_metadata.json")
+    assert metadata["resumed_from_num_timesteps"] >= 32
 
 
 def test_training_metadata_records_dataset_checksum(tmp_path):
@@ -143,6 +146,7 @@ def test_resume_refuses_to_overwrite_existing_run_directory(tmp_path):
         train_dqn(
             env, first_dir, config=config,
             resume_checkpoint=model, resume_replay_buffer=replay,
+            resume_metadata_path=first_dir / "run_metadata.json",
         )
 
 
@@ -164,4 +168,59 @@ def test_training_rejects_validation_or_unpartitioned_manifest(tmp_path):
             env, tmp_path / "invalid-run",
             config=DQNConfig(total_timesteps=8),
             dataset_manifest_path=manifest_path,
+        )
+
+
+def test_resume_rejects_replay_buffer_from_another_run(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=1000)
+    config = DQNConfig(
+        total_timesteps=16, learning_rate=1e-3, buffer_size=128,
+        learning_starts=4, batch_size=4, checkpoint_frequency=8,
+        seed=23, device="cpu",
+    )
+    first_dir = tmp_path / "source-run"
+    model = train_dqn(env, first_dir, config=config)
+    wrong_replay = tmp_path / "wrong-replay.pkl"
+    wrong_replay.write_bytes(b"not the replay buffer from this run")
+    with pytest.raises(ValueError, match="replay-buffer checksum"):
+        train_dqn(
+            env, tmp_path / "resume-run", config=config,
+            resume_checkpoint=model,
+            resume_replay_buffer=wrong_replay,
+            resume_metadata_path=first_dir / "run_metadata.json",
+        )
+
+
+def test_resume_rejects_changed_environment(tmp_path):
+    config = DQNConfig(
+        total_timesteps=16, learning_rate=1e-3, buffer_size=128,
+        learning_starts=4, batch_size=4, checkpoint_frequency=8,
+        seed=29, device="cpu",
+    )
+    first_dir = tmp_path / "source-run"
+    original_env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=1000)
+    model = train_dqn(original_env, first_dir, config=config)
+    changed_env = GymnasiumQuoteTradingEnv(quotes(), lookback=10, units=2000)
+    with pytest.raises(ValueError, match="environment"):
+        train_dqn(
+            changed_env, tmp_path / "resume-run", config=config,
+            resume_checkpoint=model,
+            resume_replay_buffer=first_dir / "dqn_final_replay_buffer.pkl",
+            resume_metadata_path=first_dir / "run_metadata.json",
+        )
+
+
+def test_resume_requires_run_metadata(tmp_path):
+    env = GymnasiumQuoteTradingEnv(quotes(), lookback=10)
+    first_dir = tmp_path / "source-run"
+    config = DQNConfig(
+        total_timesteps=8, buffer_size=64, learning_starts=4,
+        batch_size=4, checkpoint_frequency=4, device="cpu",
+    )
+    model = train_dqn(env, first_dir, config=config)
+    with pytest.raises(ValueError, match="run_metadata.json"):
+        train_dqn(
+            env, tmp_path / "resume-run", config=config,
+            resume_checkpoint=model,
+            resume_replay_buffer=first_dir / "dqn_final_replay_buffer.pkl",
         )
