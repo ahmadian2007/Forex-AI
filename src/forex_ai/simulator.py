@@ -213,6 +213,7 @@ class QuoteTradingSimulator:
 
         previous_row = self._quotes.iloc[self.index]
         previous_equity = self._equity(previous_row)
+        exposed_during_transition = self.position is not None
         decision_time = pd.Timestamp(self._availability.iloc[self.index])
         next_index = self.index + 1
         fill_row = self._quotes.iloc[next_index]
@@ -237,9 +238,15 @@ class QuoteTradingSimulator:
                 events.append(self._open_position(target, fill_row))
 
         self.index = next_index
+        self.done = self.index == self.episode_end
+        if self.done and self.position is not None:
+            liquidation = self._close_position(fill_row)
+            if liquidation is not None:
+                liquidation["forced"] = True
+                liquidation["reason"] = "episode_end"
+                events.append(liquidation)
         new_equity = self._equity(fill_row)
         reward = (new_equity - previous_equity) / self.initial_balance
-        self.done = self.index == self.episode_end
         info = self._info()
         info.update({
             "decision_time": decision_time,
@@ -247,6 +254,7 @@ class QuoteTradingSimulator:
             "fill_time": fill_time,
             "fill_index": self.index,
             "action": action,
+            "exposure_during_transition": exposed_during_transition,
             "events": events,
             "reward_quote": new_equity - previous_equity,
         })
