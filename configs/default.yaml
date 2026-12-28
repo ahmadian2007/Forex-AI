@@ -23,18 +23,22 @@ dataset:
   final_test_locked: true
 
 environment:
-  decision_frequency: bar_close
+  decision_frequency: quote_event
   execution_timing: next_available_quote
   initial_balance: 10000
   leverage: 1
-  position_sizing: fixed_risk_budget
+  position_sizing: fixed_units
+  units: 1000
+  lookback: 20
+  commission_quote_per_unit_per_side: 0.0
+  slippage_price: 0.0
   allow_short: true
   include_spread: true
   include_commission: true
   include_slippage: true
-  include_swap: true
-  include_latency: true
-  margin_call_enabled: true
+  include_swap: false  # not yet implemented in the baseline simulator
+  include_latency: false  # next-available-quote timing is used; latency distribution is not yet modeled
+  margin_call_enabled: false  # margin and liquidation are not yet implemented
 
 agent:
   algorithm: dqn
@@ -49,6 +53,9 @@ agent:
   gradient_steps: 1
   exploration_fraction: 0.20
   exploration_final_eps: 0.05
+  target_update_interval: 1000
+  seed: 42
+  device: auto
   total_timesteps: 100000
 
 evaluation:
