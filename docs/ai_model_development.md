@@ -91,3 +91,19 @@ Do not deploy an ONNX file until the exact network exports successfully and MQL5
 ## Safety boundary
 
 All current work is research/backtesting. No live order submission, no automatic model promotion, and no claim of profitability. Keep credentials, account identifiers, raw tick dumps and large model artifacts out of Git by default.
+
+
+## Common model evaluation CLI
+
+Use the shared evaluator for DQN, QR-DQN and PPO so each frozen model is
+measured with the same deterministic full-partition environment:
+
+```bash
+python scripts/evaluate_sb3.py --algorithm DQN --model experiments/run/dqn_final.zip --run-metadata experiments/run/run_metadata.json --data data/datasets/EURUSD/validation.parquet --manifest data/datasets/EURUSD/validation.parquet.manifest.json --partition validation --output-dir experiments/run/validation
+```
+
+Replace the algorithm and model artifact for QR-DQN or PPO. The evaluator
+checks model hashes, source train-partition lineage, instrument, execution
+assumptions and chronological partition identity. A locked test additionally
+requires `--partition test --confirm-final-test`; it should be run only once
+after model selection and protocol freeze.
