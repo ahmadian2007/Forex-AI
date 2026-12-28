@@ -68,12 +68,15 @@ def execute_market_order(
     quotes: pd.DataFrame, *, decision_time: pd.Timestamp,
     order_side: OrderSide, units: float, slippage_price: float = 0.0,
     commission_quote_per_unit: float = 0.0,
+    decision_index: int | None = None,
 ) -> MarketFill:
     """Fill at the first quote available strictly after decision_time.
 
     If available_at exists it controls eligibility; otherwise timestamp is the
-    availability proxy. Buys fill at ask plus adverse slippage; sells at bid
-    minus adverse slippage.
+    availability proxy. Without decision_index, a strictly later timestamp is
+    required. With decision_index, later source rows at the same timestamp are
+    eligible because original row order breaks millisecond ties. Buys fill at
+    ask plus adverse slippage; sells at bid minus adverse slippage.
     """
     validate_quotes(quotes)
     if order_side not in ("buy", "sell"):
@@ -97,8 +100,16 @@ def execute_market_order(
     if not availability.is_monotonic_increasing:
         raise ValueError(f"{availability_col} must be sorted in ascending order")
 
-    eligible = availability > decision
-    positions = eligible.to_numpy().nonzero()[0]
+    if decision_index is None:
+        eligible = availability > decision
+    else:
+        if not isinstance(decision_index, int) or not 0 <= decision_index < len(quotes) - 1:
+            raise ValueError("decision_index must identify a quote before the final row")
+        if availability.iloc[decision_index] > decision:
+            raise ValueError("decision_time precedes the selected decision quote availability")
+        row_positions = np.arange(len(quotes))
+        eligible = (row_positions > decision_index) & (availability >= decision)
+    positions = np.asarray(eligible).nonzero()[0]
     if len(positions) == 0:
         raise LookupError("no quote is available strictly after decision_time")
 
