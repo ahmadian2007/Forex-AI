@@ -5,7 +5,7 @@
 The first connector is deliberately **read-only**. It supports:
 - connecting to an installed MT5 desktop terminal that the operator has already logged in to;
 - reading account information and symbol specifications;
-- retrieving historical ticks and OHLC rates over an explicit UTC-aware interval;
+- retrieving the latest tick snapshot and historical ticks/OHLC rates over an explicit UTC-aware interval;
 - converting tick data to the canonical bid/ask quote schema with strict validation.
 
 It does not place, modify, or close orders; it does not enable a live AI strategy; and it does not store account credentials.
@@ -35,11 +35,13 @@ end = datetime(2024, 1, 2, tzinfo=timezone.utc)
 with MT5ReadOnlyClient(terminal_path=r"C:\Program Files\Broker MT5\terminal64.exe") as mt5:
     account = mt5.account_info()
     symbol = mt5.symbol_info("EURUSD")
+    latest = mt5.latest_tick("EURUSD")
     ticks = mt5.ticks_range("EURUSD", start, end)
     quotes = mt5.quotes_from_ticks(ticks)
 
 print(account.get("currency"), account.get("balance"))
 print(symbol)
+print(latest)
 print(quotes.head())
 ```
 
