@@ -51,7 +51,7 @@ Persist transform parameters with the dataset/run. For rolling online transforms
 - Train-fitted transforms must not access validation/test rows.
 - Incomplete candles must not appear as completed higher-timeframe features.
 - Environment observations must not expose future tape, future spread, future fills, or future reward.
-- Execution must occur no earlier than the first eligible quote after the decision.
+- Execution must occur no earlier than the first eligible quote after the decision. For equal millisecond timestamps, only a later source row may be used as the next event; callers must retain the decision row index.
 - Reward for a transition must be delivered only after the corresponding market event occurs.
 
 ## Cost and market realism
