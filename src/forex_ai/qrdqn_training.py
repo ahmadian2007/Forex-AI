@@ -45,7 +45,7 @@ def train_qrdqn(
     config: QRDQNConfig = QRDQNConfig(),
     dataset_manifest_path: str | Path | None = None,
 ) -> Path:
-    """Train QR-DQN and save a final model plus integrity/provenance metadata.
+    """Train QR-DQN and save model, replay buffer, and provenance metadata.
 
     Training is restricted to a manifest-marked train partition whenever a
     dataset manifest is supplied. Every run requires a fresh output directory.
@@ -59,14 +59,16 @@ def train_qrdqn(
         raise ValueError("buffer_size must be >= positive batch_size")
     if config.learning_starts < 0 or config.train_freq <= 0 or config.gradient_steps <= 0:
         raise ValueError("learning_starts must be non-negative and training frequencies positive")
+    if config.target_update_interval <= 0:
+        raise ValueError("target_update_interval must be positive")
     if config.n_quantiles < 2:
         raise ValueError("n_quantiles must be at least 2")
     if not math.isfinite(config.learning_rate) or config.learning_rate <= 0:
         raise ValueError("learning_rate must be finite and positive")
     if not math.isfinite(config.gamma) or not 0 <= config.gamma <= 1:
         raise ValueError("gamma must be finite and between 0 and 1")
-    if not 0 <= config.exploration_fraction <= 1:
-        raise ValueError("exploration_fraction must be between 0 and 1")
+    if not math.isfinite(config.exploration_fraction) or not 0 <= config.exploration_fraction <= 1:
+        raise ValueError("exploration_fraction must be finite and between 0 and 1")
     if not 0 <= config.exploration_final_eps <= config.exploration_initial_eps <= 1:
         raise ValueError("exploration epsilons must satisfy 0 <= final <= initial <= 1")
     if not math.isfinite(config.max_grad_norm) or config.max_grad_norm <= 0:
@@ -103,6 +105,7 @@ def train_qrdqn(
     if any(destination.iterdir()):
         raise FileExistsError("output_dir must be empty; use a fresh directory for every run")
     model_path = destination / "qrdqn_final"
+    replay_path = destination / "qrdqn_final_replay_buffer.pkl"
     metadata_path = destination / "run_metadata.json"
 
     model = QRDQN(
@@ -140,6 +143,7 @@ def train_qrdqn(
         progress_bar=False,
     )
     model.save(str(model_path))
+    model.save_replay_buffer(str(replay_path))
     finished = datetime.now(timezone.utc)
 
     model_file = model_path.with_suffix(".zip")
@@ -150,6 +154,8 @@ def train_qrdqn(
         "environment": _environment_metadata(env),
         "model_file": model_file.name,
         "model_sha256": hashlib.sha256(model_file.read_bytes()).hexdigest(),
+        "replay_buffer_file": replay_path.name,
+        "replay_buffer_sha256": hashlib.sha256(replay_path.read_bytes()).hexdigest(),
         "policy": "MlpPolicy",
         "config": asdict(config),
         "started_at_utc": started.isoformat(),
