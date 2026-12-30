@@ -32,3 +32,6 @@ runs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Selected raw MT5 exports are intentionally tracked with Git LFS
+!data/raw/ForexAI_*.csv
