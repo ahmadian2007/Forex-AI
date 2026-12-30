@@ -40,7 +40,7 @@ def small_config(**overrides):
     return QRDQNConfig(**values)
 
 
-def test_qrdqn_smoke_training_saves_model_and_provenance(tmp_path):
+def test_qrdqn_smoke_training_saves_model_replay_buffer_and_provenance(tmp_path):
     env = GymnasiumQuoteTradingEnv(
         quotes(), lookback=10, units=1000, random_start=True, episode_length=30
     )
@@ -48,6 +48,8 @@ def test_qrdqn_smoke_training_saves_model_and_provenance(tmp_path):
     model_path = train_qrdqn(env, run_dir, config=small_config())
 
     assert model_path.is_file()
+    replay_path = run_dir / "qrdqn_final_replay_buffer.pkl"
+    assert replay_path.is_file()
     metadata = json.loads((run_dir / "run_metadata.json").read_text())
     assert metadata["algorithm"] == "QRDQN"
     assert metadata["algorithm_family"] == "distributional_value_based"
@@ -55,6 +57,8 @@ def test_qrdqn_smoke_training_saves_model_and_provenance(tmp_path):
     assert metadata["config"]["n_quantiles"] == 8
     assert metadata["resume_supported"] is False
     assert len(metadata["model_sha256"]) == 64
+    assert metadata["replay_buffer_file"] == replay_path.name
+    assert len(metadata["replay_buffer_sha256"]) == 64
 
 
 def test_qrdqn_requires_fresh_output_directory(tmp_path):
@@ -92,6 +96,7 @@ def test_qrdqn_rejects_non_training_manifest(tmp_path):
     {"gamma": 1.1},
     {"learning_rate": 0.0},
     {"exploration_initial_eps": 0.1, "exploration_final_eps": 0.2},
+    {"target_update_interval": 0},
 ])
 def test_qrdqn_rejects_invalid_configuration(tmp_path, overrides):
     env = GymnasiumQuoteTradingEnv(quotes(), lookback=10)
