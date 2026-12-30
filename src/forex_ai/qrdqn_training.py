@@ -1,8 +1,4 @@
-"""Reproducible QR-DQN training for the Forex quote environment.
-
-QR-DQN is kept separate from the existing DQN trainer so that algorithm
-settings, checkpoints, and run metadata remain independently auditable.
-"""
+"""Reproducible QR-DQN training with verified resume support."""
 
 from __future__ import annotations
 
@@ -44,12 +40,11 @@ def train_qrdqn(
     *,
     config: QRDQNConfig = QRDQNConfig(),
     dataset_manifest_path: str | Path | None = None,
+    resume_checkpoint: str | Path | None = None,
+    resume_replay_buffer: str | Path | None = None,
+    resume_metadata_path: str | Path | None = None,
 ) -> Path:
-    """Train QR-DQN and save model, replay buffer, and provenance metadata.
-
-    Training is restricted to a manifest-marked train partition whenever a
-    dataset manifest is supplied. Every run requires a fresh output directory.
-    """
+    """Train or resume QR-DQN, failing closed on provenance mismatches."""
     from stable_baselines3.common.callbacks import CheckpointCallback
     from sb3_contrib import QRDQN
 
@@ -100,46 +95,85 @@ def train_qrdqn(
             "source_metadata": split_metadata,
         }
 
+    resuming = resume_checkpoint is not None
+    if resuming != (resume_replay_buffer is not None) or resuming != (resume_metadata_path is not None):
+        raise ValueError("resume requires model, replay buffer, and matching run_metadata.json")
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
-        raise FileExistsError("output_dir must be empty; use a fresh directory for every run")
+        raise FileExistsError("output_dir must be empty; use a fresh directory for every run or resume")
+
     model_path = destination / "qrdqn_final"
     replay_path = destination / "qrdqn_final_replay_buffer.pkl"
     metadata_path = destination / "run_metadata.json"
+    resume_metadata = None
+    resume_metadata_bytes = None
 
-    model = QRDQN(
-        "MlpPolicy",
-        env,
-        learning_rate=config.learning_rate,
-        buffer_size=config.buffer_size,
-        learning_starts=config.learning_starts,
-        batch_size=config.batch_size,
-        gamma=config.gamma,
-        train_freq=config.train_freq,
-        gradient_steps=config.gradient_steps,
-        target_update_interval=config.target_update_interval,
-        exploration_fraction=config.exploration_fraction,
-        exploration_initial_eps=config.exploration_initial_eps,
-        exploration_final_eps=config.exploration_final_eps,
-        policy_kwargs={"n_quantiles": config.n_quantiles},
-        max_grad_norm=config.max_grad_norm,
-        seed=config.seed,
-        device=config.device,
-        verbose=0,
-    )
+    if resuming:
+        checkpoint = Path(resume_checkpoint)
+        replay = Path(resume_replay_buffer)
+        metadata_file = Path(resume_metadata_path)
+        if not checkpoint.is_file() or not replay.is_file() or not metadata_file.is_file():
+            raise FileNotFoundError("resume model, replay buffer, or run metadata does not exist")
+        resume_metadata_bytes = metadata_file.read_bytes()
+        resume_metadata = json.loads(resume_metadata_bytes)
+        if hashlib.sha256(checkpoint.read_bytes()).hexdigest() != resume_metadata.get("model_sha256"):
+            raise ValueError("resume checkpoint checksum does not match run metadata")
+        if hashlib.sha256(replay.read_bytes()).hexdigest() != resume_metadata.get("replay_buffer_sha256"):
+            raise ValueError("resume replay-buffer checksum does not match run metadata")
+        if resume_metadata.get("environment") != _environment_metadata(env):
+            raise ValueError("resume environment does not match the original training run")
+        dataset_keys = (
+            "manifest_sha256", "data_sha256", "partition",
+            "parent_dataset_sha256", "instrument", "provider", "source_reference",
+        )
+        old_data = resume_metadata.get("dataset_manifest")
+        old_identity = None if old_data is None else {k: old_data.get(k) for k in dataset_keys}
+        new_identity = None if manifest_info is None else {k: manifest_info.get(k) for k in dataset_keys}
+        if old_identity != new_identity:
+            raise ValueError("resume training dataset/manifest does not match the original run")
+        old_config = dict(resume_metadata.get("config") or {})
+        new_config = asdict(config)
+        for key in ("total_timesteps", "checkpoint_frequency", "device"):
+            old_config.pop(key, None)
+            new_config.pop(key, None)
+        if old_config != new_config:
+            raise ValueError("resume QR-DQN configuration differs from the original training run")
+        model = QRDQN.load(str(checkpoint), env=env, device=config.device)
+        model.load_replay_buffer(str(replay))
+    else:
+        model = QRDQN(
+            "MlpPolicy", env,
+            learning_rate=config.learning_rate,
+            buffer_size=config.buffer_size,
+            learning_starts=config.learning_starts,
+            batch_size=config.batch_size,
+            gamma=config.gamma,
+            train_freq=config.train_freq,
+            gradient_steps=config.gradient_steps,
+            target_update_interval=config.target_update_interval,
+            exploration_fraction=config.exploration_fraction,
+            exploration_initial_eps=config.exploration_initial_eps,
+            exploration_final_eps=config.exploration_final_eps,
+            policy_kwargs={"n_quantiles": config.n_quantiles},
+            max_grad_norm=config.max_grad_norm,
+            seed=config.seed,
+            device=config.device,
+            verbose=0,
+        )
+
     callback = CheckpointCallback(
         save_freq=config.checkpoint_frequency,
         save_path=str(destination / "checkpoints"),
         name_prefix="qrdqn",
-        save_replay_buffer=False,
+        save_replay_buffer=True,
         save_vecnormalize=False,
     )
     started = datetime.now(timezone.utc)
     model.learn(
         total_timesteps=config.total_timesteps,
         callback=callback,
-        reset_num_timesteps=True,
+        reset_num_timesteps=not resuming,
         progress_bar=False,
     )
     model.save(str(model_path))
@@ -171,7 +205,16 @@ def train_qrdqn(
             "gymnasium": _version("gymnasium"),
         },
         "dataset_manifest": manifest_info,
-        "resume_supported": False,
+        "resume_supported": True,
+        "resume_checkpoint": str(resume_checkpoint) if resuming else None,
+        "resume_run_metadata": str(resume_metadata_path) if resuming else None,
+        "resume_run_metadata_sha256": (
+            hashlib.sha256(resume_metadata_bytes).hexdigest()
+            if resume_metadata_bytes is not None else None
+        ),
+        "resumed_from_num_timesteps": (
+            int(resume_metadata["num_timesteps"]) if resume_metadata is not None else None
+        ),
     }
-    metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    metadata_path.write_text(json.dumps(metadata, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return model_file
