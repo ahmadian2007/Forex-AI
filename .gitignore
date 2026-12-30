@@ -7,7 +7,8 @@ venv/
 .env
 
 # Local data and sensitive credentials
-data/raw/
+data/raw/*
+!data/raw/ForexAI_*.csv
 data/processed/
 data/datasets/
 *.parquet
