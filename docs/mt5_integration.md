@@ -82,3 +82,34 @@ wrong servers, or output-directory overwrites.
 
 
 If MT5 returns ticks but none contain a valid two-sided non-crossed quote, the exporter still preserves the raw tick Parquet file and writes a `no_valid_quotes` export manifest. No canonical quotes dataset is created in that case.
+
+## Standalone export when the repository is not cloned locally
+
+A standalone MQL5 script is provided at
+`mt5/Scripts/ForexAI_TickExport.mq5`. It runs inside the already-open MT5
+terminal and does not require Python, Git, or a local Forex-AI checkout.
+
+1. In MT5, choose **File → Open Data Folder**.
+2. Open the `MQL5\Scripts` folder.
+3. Download `ForexAI_TickExport.mq5` from the repository's `foundation`
+   branch and copy it into that folder.
+4. Press **F4** in MT5 to open MetaEditor. Open the copied script and press
+   **F7** to compile it.
+5. Return to MT5, right-click **Navigator → Scripts → Refresh**, then drag
+   `ForexAI_TickExport` onto any chart.
+6. In the input dialog, keep the exact symbol `EURUSD@`. Set the start and
+   end dates (UTC; end is exclusive), and choose a new output filename.
+   Start with a short interval, such as one month, to verify history access.
+7. The CSV is written to the terminal's `MQL5\Files` folder. Send that CSV
+   back here for validation and conversion into the project's canonical,
+   provenance-tracked dataset.
+
+The script only reads historical ticks. It does not submit or modify orders.
+It exports time in milliseconds since Unix epoch plus bid, ask, last, volume,
+real volume, and tick flags. It refuses to overwrite an existing output file.
+MT5 may return only the history currently available to the terminal; a
+successful script run is not proof of complete historical coverage. The
+resulting CSV must be checked for date coverage, ordering, gaps, duplicate
+timestamps, invalid/crossed quotes, and broker data-use restrictions before
+training.
+
