@@ -19,6 +19,9 @@ def main() -> None:
     parser.add_argument("--manifest", required=True, help="Matching train manifest")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--resume-checkpoint")
+    parser.add_argument("--resume-replay-buffer")
+    parser.add_argument("--resume-metadata")
     args = parser.parse_args()
 
     config_data = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -81,6 +84,9 @@ def main() -> None:
         args.output_dir,
         config=qrdqn_config,
         dataset_manifest_path=args.manifest,
+        resume_checkpoint=args.resume_checkpoint,
+        resume_replay_buffer=args.resume_replay_buffer,
+        resume_metadata_path=args.resume_metadata,
     )
     print(json.dumps({
         "model": str(model_path),
