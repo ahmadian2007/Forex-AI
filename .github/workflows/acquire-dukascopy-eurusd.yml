@@ -1,0 +1,79 @@
+name: acquire-dukascopy-eurusd
+
+on:
+  push:
+    branches: [foundation]
+    paths:
+      - ".github/workflows/acquire-dukascopy-eurusd.yml"
+      - "scripts/acquire_dukascopy_ticks.py"
+  workflow_dispatch:
+    inputs:
+      from_date:
+        description: "Start date (UTC, inclusive; YYYY-MM-DD)"
+        required: true
+        default: "2026-12-28"
+        type: string
+      to_date:
+        description: "End date (UTC, exclusive; YYYY-MM-DD)"
+        required: true
+        default: "2026-12-30"
+        type: string
+      include_dataset:
+        description: "Attach raw CSV + Parquet dataset to the run artifact (may be large; repository is public)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dukascopy-eurusd-acquisition
+  cancel-in-progress: false
+
+jobs:
+  acquire-and-compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout foundation
+        uses: actions/checkout@v4
+        with:
+          ref: foundation
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Acquire Dukascopy ticks and compare with WMMarkets sample
+        env:
+          FROM_DATE: ${{ inputs.from_date || '2026-12-28' }}
+          TO_DATE: ${{ inputs.to_date || '2026-12-30' }}
+        run: |
+          python scripts/acquire_dukascopy_ticks.py \
+            --from-date "$FROM_DATE" \
+            --to-date "$TO_DATE" \
+            --broker-csv ForexAI_EURUSD_at_ticks.csv
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-wmmarkets-comparison
+          path: diagnostics/dukascopy_wmmarkets_comparison.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload dataset shards only when explicitly requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_dataset }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dukascopy-eurusd-tick-dataset
+          path: data/acquired/dukascopy/
+          if-no-files-found: error
+          retention-days: 30
