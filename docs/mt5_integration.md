@@ -113,3 +113,25 @@ resulting CSV must be checked for date coverage, ordering, gaps, duplicate
 timestamps, invalid/crossed quotes, and broker data-use restrictions before
 training.
 
+
+# MetaTrader 5 integration
+
+## Raw MT5 CSV diagnostics (before conversion or training)
+
+For a CSV produced by the standalone ForexAI_TickExport.mq5, generate a
+non-destructive JSON report:
+
+    python scripts/diagnose_mt5_ticks.py --input ForexAI_EURUSD_at_ticks.csv --output diagnostics/eurusd_ticks.json
+
+The report includes UTC coverage, row counts, timestamp order and duplicate
+millisecond counts, positive inter-tick interval percentiles and long-gap
+warnings, quote validity, spread percentiles/outlier counts, and tick-flag
+frequencies. The default EURUSD pip size is 0.0001; specify another
+--pip-size for instruments with a different pip convention.
+
+Diagnostics do not sort, deduplicate, repair, or remove any source records.
+Repeated timestamps are possible in MT5 tick streams and are reported
+separately from out-of-order pairs. Wide spreads and long gaps are warnings,
+not automatic exclusions. Keep the original CSV and review the report before
+converting data into a training dataset.
+
