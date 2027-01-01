@@ -5,7 +5,9 @@ on:
     branches: [foundation]
     paths:
       - ".github/workflows/acquire-dukascopy-eurusd.yml"
-      - "scripts/acquire_dukascopy_ticks.py"\n      - "scripts/audit_sharded_dataset.py"\n      - "src/forex_ai/dataset_audit.py"
+      - "scripts/acquire_dukascopy_ticks.py"
+      - "scripts/audit_sharded_dataset.py"
+      - "src/forex_ai/dataset_audit.py"
       - "scripts/build_spread_profile.py"
       - "src/forex_ai/execution_costs.py"
   workflow_dispatch:
@@ -64,7 +66,11 @@ jobs:
             --from-date "$FROM_DATE" \
             --to-date "$TO_DATE" \
             --broker-csv ForexAI_EURUSD_at_ticks.csv
-      - name: Audit acquired Parquet shards and provenance\n        run: |\n          python scripts/audit_sharded_dataset.py data/acquired/dukascopy/parquet \\\n            --output diagnostics/dukascopy_dataset_audit.json\n      - name: Build provisional or calibrated WMMarkets spread profile
+      - name: Audit acquired Parquet shards and provenance
+        run: |
+          python scripts/audit_sharded_dataset.py data/acquired/dukascopy/parquet \
+            --output diagnostics/dukascopy_dataset_audit.json
+      - name: Build provisional or calibrated WMMarkets spread profile
         run: |
           python scripts/build_spread_profile.py ForexAI_EURUSD_at_ticks.csv \
             --output diagnostics/wmmarkets_spread_profile.json
@@ -75,6 +81,7 @@ jobs:
           path: |
             diagnostics/dukascopy_wmmarkets_comparison.json
             diagnostics/wmmarkets_spread_profile.json
+            diagnostics/dukascopy_dataset_audit.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload acquired Parquet dataset shards
