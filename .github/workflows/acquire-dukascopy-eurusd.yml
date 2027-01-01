@@ -13,12 +13,12 @@ on:
       from_date:
         description: "Start date (UTC, inclusive; YYYY-MM-DD)"
         required: true
-        default: "2026-12-28"
+        default: "2025-01-01"
         type: string
       to_date:
         description: "End date (UTC, exclusive; YYYY-MM-DD)"
         required: true
-        default: "2026-12-30"
+        default: "2027-01-01"
         type: string
       include_dataset:
         description: "Attach raw CSV + Parquet dataset to the run artifact (may be large; repository is public)"
@@ -77,11 +77,12 @@ jobs:
             diagnostics/wmmarkets_spread_profile.json
           if-no-files-found: error
           retention-days: 30
-      - name: Upload dataset shards only when explicitly requested
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.include_dataset }}
+      - name: Upload acquired Parquet dataset shards
         uses: actions/upload-artifact@v4
         with:
-          name: dukascopy-eurusd-tick-dataset
-          path: data/acquired/dukascopy/
+          name: dukascopy-eurusd-tick-dataset-2025-2026
+          path: |
+            data/acquired/dukascopy/parquet/*.parquet
+            data/acquired/dukascopy/parquet/*.manifest.json
           if-no-files-found: error
           retention-days: 30
