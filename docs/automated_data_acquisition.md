@@ -2,33 +2,46 @@
 
 The `acquire-dukascopy-eurusd` GitHub Actions workflow downloads two-sided
 EUR/USD ticks from Dukascopy using the pinned `dukascopy-node` downloader.
-It converts each download shard to canonical Parquet with SHA-256 provenance
-and compares the observed spread distributions against the committed
-WMMARKETS demo reference export (`EURUSD@`, server `WMMarkets-Demo`).
+It converts each monthly download to canonical Parquet with SHA-256 provenance
+and compares observed spread distributions against the committed WMMARKETS
+demo reference export (`EURUSD@`, server `WMMarkets-Demo`).
 
-## First calibration run
+## Acquired research dataset
 
-A push to `foundation` that changes this workflow or its script automatically
-runs the initial overlap period 2026-12-28 through 2026-12-29 UTC. The workflow
-uploads only a compact JSON comparison report by default.
+The successful two-year acquisition for 2025-01-01 through 2027-01-01
+produced 24 monthly Parquet shards containing 44,147,447 quote records.
+The dataset is attached to the workflow run as a downloadable artifact, not
+committed into Git history. GitHub Actions artifacts expire after 30 days;
+download and retain a permitted research copy if longer retention is needed.
 
-## Longer downloads
+## Data integrity audit
 
-Use Actions -> acquire-dukascopy-eurusd -> Run workflow to select a UTC date
-range. Data is downloaded in monthly shards to avoid a single enormous request.
-Select `include_dataset` only when you deliberately want the raw CSV and
-Parquet data attached to the run as a downloadable artifact.
+Before publishing the acquisition artifacts, the workflow runs
+`scripts/audit_sharded_dataset.py`. The audit verifies each shard's adjacent
+manifest checksum and row count, validates canonical quote fields, checks
+within-shard and cross-shard chronology, and reports spread summaries and
+Saturday/Sunday record counts. It does not sort, deduplicate, resample,
+forward-fill, or repair source quotes. Weekend timestamps and market-closure
+gaps are reported, not automatically classified as corruption.
 
-**Important:** the repository is public. Dataset artifacts may be accessible
-to people with repository read access; do not attach raw market data until
-the underlying provider terms and redistribution permissions have been
-reviewed. The MIT license of the downloader does not license the underlying
-market data. Artifacts expire after 30 days. The initial report does not
-contain raw tick rows.
+The reusable audit implementation is in `src/forex_ai/dataset_audit.py`;
+unit tests cover successful multi-shard verification, missing manifests, and
+overlapping shards.
 
-## Data integrity
+## Broker spread comparison
 
 The script never rewrites or calibrates Dukascopy prices to look like
 WMMARKETS quotes. It reports feed differences and spread profiles only.
-Any future broker-cost model must remain separately identified as an
+The current WMMARKETS sample covers only two days, so its broker spread profile
+is provisional and is not sufficient for a robust two-year execution-cost
+model. Any future broker-cost model must remain separately identified as an
 estimated execution-cost layer, with uncertainty and stress scenarios.
+
+## Data-use caution
+
+The repository is public. Dataset artifacts may be accessible to people with
+repository read access. The underlying Dukascopy data terms have not been
+cleared for redistribution or commercial use. The MIT license of the
+downloader does not license the underlying market data. Treat the current
+artifact as internal research data only until the provider's terms are
+reviewed.
