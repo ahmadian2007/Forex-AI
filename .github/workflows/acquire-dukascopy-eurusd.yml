@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/acquire-dukascopy-eurusd.yml"
       - "scripts/acquire_dukascopy_ticks.py"
+      - "scripts/build_spread_profile.py"
+      - "src/forex_ai/execution_costs.py"
   workflow_dispatch:
     inputs:
       from_date:
@@ -62,11 +64,17 @@ jobs:
             --from-date "$FROM_DATE" \
             --to-date "$TO_DATE" \
             --broker-csv ForexAI_EURUSD_at_ticks.csv
-      - name: Upload comparison report
+      - name: Build provisional or calibrated WMMarkets spread profile
+        run: |
+          python scripts/build_spread_profile.py ForexAI_EURUSD_at_ticks.csv \
+            --output diagnostics/wmmarkets_spread_profile.json
+      - name: Upload comparison and broker profile reports
         uses: actions/upload-artifact@v4
         with:
           name: dukascopy-wmmarkets-comparison
-          path: diagnostics/dukascopy_wmmarkets_comparison.json
+          path: |
+            diagnostics/dukascopy_wmmarkets_comparison.json
+            diagnostics/wmmarkets_spread_profile.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload dataset shards only when explicitly requested
